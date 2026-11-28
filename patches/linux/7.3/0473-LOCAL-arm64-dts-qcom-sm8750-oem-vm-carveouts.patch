@@ -1,0 +1,45 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Phorus <littleyuer666@qq.com>
+Date: Sun, 29 Nov 2026 02:55:36 +0800
+Subject: [PATCH] arm64: dts: qcom: sm8750: match the OEM VM carveouts to the
+ stock map
+
+The two hypervisor carveouts were carried over from SM8650, where the split
+between them differs. On SM8750 the stock memory map is:
+
+  trust_ui_vm  0xf3800000 + 80 MB  -> 0xf8800000
+  oem_vm       0xf8800000 + 56 MB  -> 0xfc000000
+  shm          0xfc000000 +  4 MB  (gunyah-label 3)
+
+The inherited values declared oem_vm from 0xf7c00000 with 76 MB, so it covered
+the first 4 MB of the Gunyah shared-memory region and the kernel refused to
+reserve both:
+
+  OF: reserved mem: OVERLAP DETECTED!
+  oem-vm@f7c00000 (0xf7c00000--0xfc800000) overlaps with shm@fc000000
+
+With the values from the stock DTB the 47 reserved regions no longer overlap.
+---
+ arch/arm64/boot/dts/qcom/sm8750.dtsi | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm8750.dtsi b/arch/arm64/boot/dts/qcom/sm8750.dtsi
+index 94bf61a9c..29f0e5ba1 100644
+--- a/arch/arm64/boot/dts/qcom/sm8750.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm8750.dtsi
+@@ -552,12 +552,12 @@ tz_merged_mem: tz-merged@d8000000 {
+ 		};
+ 
+ 		trust_ui_vm_mem: trust-ui-vm@f3800000 {
+-			reg = <0x0 0xf3800000 0x0 0x4400000>;
++			reg = <0x0 0xf3800000 0x0 0x5000000>;
+ 			no-map;
+ 		};
+ 
+-		oem_vm_mem: oem-vm@f7c00000 {
+-			reg = <0x0 0xf7c00000 0x0 0x4c00000>;
++		oem_vm_mem: oem-vm@f8800000 {
++			reg = <0x0 0xf8800000 0x0 0x3800000>;
+ 			no-map;
+ 		};
+ 

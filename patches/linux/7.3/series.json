@@ -3915,6 +3915,18 @@
       "original_commit": "270a470d4374b2d9b77b962b9881ee457a1771f9",
       "original_parent": "d9841b31ee76e10a4424195fe5e172861bf223ca",
       "tree": "53ed00fa00870ed534afd12517f9d65795824011"
+    },
+    {
+      "file": "0473-LOCAL-arm64-dts-qcom-sm8750-oem-vm-carveouts.patch",
+      "sha256": "19a9e6dddb4fb30649081dfb579480bf0b8741dc93a48837ee9b14a78a7fcc9a",
+      "upstream": {
+        "status": "downstream",
+        "url": "https://github.com/blu-sharky/linux-piano",
+        "drop_when": "The selected kernel declares the SM8750 trust-ui-vm and oem-vm carveouts with the addresses and sizes the stock DTB uses, so they no longer overlap the Gunyah shared-memory region."
+      },
+      "original_commit": "8d77d1aaf09ba17d1c282a4df97c470f9c94e5c3",
+      "original_parent": "270a470d4374b2d9b77b962b9881ee457a1771f9",
+      "tree": "97bc8f0a542704cd79c77a432b9850b0b553835d"
     }
   ],
   "provenance": {
