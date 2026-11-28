@@ -11,3 +11,6 @@ __pycache__/
 uefi/handoff/bootshim/BootShim.bin
 uefi/handoff/bootshim/BootShim.elf
 docs/opencode-sunuefi-transcript.md
+
+# Persist partition dumps are device backups, not sources.
+vendor/miro/backups/
