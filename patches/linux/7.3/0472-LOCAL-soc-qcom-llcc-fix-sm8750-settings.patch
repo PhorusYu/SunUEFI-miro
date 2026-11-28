@@ -1,0 +1,45 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Phorus <littleyuer666@qq.com>
+Date: Sun, 29 Nov 2026 02:40:39 +0800
+Subject: [PATCH] soc: qcom: llcc-qcom: bring the SM8750 slice table in line
+ with the hardware
+
+The SM8750 table in 7.3.3 differs from the hardware description in two places:
+
+- LLCC_CAMRTRF (slice 7) carries priority 1; the hardware description and the
+  downstream kernel use 3.
+- LLCC_CVP (slice 8) is missing parent_slice_id 33, so it is not accounted to
+  the island slice that owns its over-capacity budget.
+
+Konrad Dybcio's upstream fix (lkml, 2026-11-13, "soc: qcom: llcc-qcom Fix
+SM8750 settings", reported by the maintainer of the piano mainline port)
+changes exactly these two values, plus field renames that came with LLCC v6.
+Apply the values here; the renames do not exist in 7.3.3.
+
+With all 32 slices matching the fixed table, the system cache is now sliced the
+way the firmware expects.
+---
+ drivers/soc/qcom/llcc-qcom.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/soc/qcom/llcc-qcom.c b/drivers/soc/qcom/llcc-qcom.c
+index 733999867..27e3a2800 100644
+--- a/drivers/soc/qcom/llcc-qcom.c
++++ b/drivers/soc/qcom/llcc-qcom.c
+@@ -3708,6 +3708,7 @@ static const struct llcc_slice_config sm8750_data[] = {
+ 		.fixed_size = true,
+ 		.bonus_ways = 0xffffffff,
+ 		.vict_prio = true,
++		.parent_slice_id = 33,
+ 	}, {
+ 		.usecase_id = LLCC_MODPE,
+ 		.slice_id = 29,
+@@ -3820,7 +3821,7 @@ static const struct llcc_slice_config sm8750_data[] = {
+ 		.usecase_id = LLCC_CAMRTRF,
+ 		.slice_id = 7,
+ 		.max_cap = 3584,
+-		.priority = 1,
++		.priority = 3,
+ 		.fixed_size = true,
+ 		.bonus_ways = 0xffffffff,
+ 		.stale_en = true,
