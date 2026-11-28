@@ -26,7 +26,9 @@
         "status": "merged",
         "url": "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/commit/?id=c378d4fdb6c7244c3458af886e2bab61f8f56d13",
         "commit": "c378d4fdb6c7244c3458af886e2bab61f8f56d13",
-        "drop_when": "The selected stable kernel contains c378d4fdb6c7 or the equivalent mainline UFS clock-scaling deadlock fix."
+        "drop_when": "The selected stable kernel contains c378d4fdb6c7 or the equivalent mainline UFS clock-scaling deadlock fix.",
+        "drop_at": "v7.4-rc2",
+        "drop_note": "这一处改动已经在 v7.4-rc2 里，升级时跳过该补丁"
       }
     },
     {
@@ -40,7 +42,9 @@
         "status": "merged",
         "url": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=979ecb88ed3528e08dd7f87b90b029374226ca84",
         "commit": "979ecb88ed3528e08dd7f87b90b029374226ca84",
-        "drop_when": "The selected kernel source must retain the upper DMA address bits in the ath12k Wi-Fi 7 MSDU extension descriptor, as in this matching upstream change. Verify TX buffers above 4 GiB are represented without truncation before removing the backport; upstream status alone does not establish inclusion in the fixed source."
+        "drop_when": "The selected kernel source must retain the upper DMA address bits in the ath12k Wi-Fi 7 MSDU extension descriptor, as in this matching upstream change. Verify TX buffers above 4 GiB are represented without truncation before removing the backport; upstream status alone does not establish inclusion in the fixed source.",
+        "drop_at": "v7.4-rc2",
+        "drop_note": "这一处改动已经在 v7.4-rc2 里，升级时跳过该补丁"
       }
     },
     {
@@ -68,7 +72,9 @@
         "status": "merged",
         "url": "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/commit/?id=608664dfb2a3ebef8caa5d15e9150fdb3c7c3399",
         "commit": "608664dfb2a3ebef8caa5d15e9150fdb3c7c3399",
-        "drop_when": "The selected PMIC GLINK altmode source must queue both notification paths on a freezable workqueue, as in this matching upstream change, or defer them until suppliers resume. Verify late suspend/early resume notifications cannot access suspended Type-C I2C devices before dropping the backport."
+        "drop_when": "The selected PMIC GLINK altmode source must queue both notification paths on a freezable workqueue, as in this matching upstream change, or defer them until suppliers resume. Verify late suspend/early resume notifications cannot access suspended Type-C I2C devices before dropping the backport.",
+        "drop_at": "v7.4-rc2",
+        "drop_note": "这一处改动已经在 v7.4-rc2 里，升级时跳过该补丁"
       }
     },
     {
@@ -82,7 +88,9 @@
         "status": "merged",
         "url": "https://github.com/torvalds/linux/commit/f0ff5673aa07ded2bb383ac526c1faee4fe9ca07",
         "drop_when": "Remove when the selected kernel synchronizes BQ27xxx poll cancellation during suspend.",
-        "commit": "f0ff5673aa07ded2bb383ac526c1faee4fe9ca07"
+        "commit": "f0ff5673aa07ded2bb383ac526c1faee4fe9ca07",
+        "drop_at": "v7.4-rc2",
+        "drop_note": "这一处改动已经在 v7.4-rc2 里，升级时跳过该补丁"
       }
     },
     {
@@ -96,7 +104,9 @@
         "status": "merged",
         "url": "https://github.com/torvalds/linux/commit/dd27c3f4d6108556b74b5f3f4d1d885269e7ffa3",
         "drop_when": "Remove when the selected kernel contains the upstream GPI channel initialization unwind.",
-        "commit": "dd27c3f4d6108556b74b5f3f4d1d885269e7ffa3"
+        "commit": "dd27c3f4d6108556b74b5f3f4d1d885269e7ffa3",
+        "drop_at": "v7.4-rc2",
+        "drop_note": "这一处改动已经在 v7.4-rc2 里，升级时跳过该补丁"
       }
     },
     {
@@ -110,7 +120,9 @@
         "status": "merged",
         "url": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=1c523f0a930107191c95d96340c69a295a086e5a",
         "commit": "1c523f0a930107191c95d96340c69a295a086e5a",
-        "drop_when": "Drop once the selected kernel contains the upstream Panel implementation."
+        "drop_when": "Drop once the selected kernel contains the upstream Panel implementation.",
+        "drop_at": "v7.4-rc2",
+        "drop_note": "这一处改动已经在 v7.4-rc2 里，升级时跳过该补丁"
       }
     },
     {
@@ -124,7 +136,9 @@
         "status": "merged",
         "url": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=47b823940e38607dad180eb2f82094ae65565a4b",
         "commit": "47b823940e38607dad180eb2f82094ae65565a4b",
-        "drop_when": "Drop once the selected kernel contains the upstream Panel implementation."
+        "drop_when": "Drop once the selected kernel contains the upstream Panel implementation.",
+        "drop_at": "v7.4-rc2",
+        "drop_note": "这一处改动已经在 v7.4-rc2 里，升级时跳过该补丁"
       }
     },
     {
@@ -138,7 +152,9 @@
         "status": "merged",
         "url": "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=3389406e6a032b92c4770380c4aeec8dbf38cfae",
         "commit": "3389406e6a032b92c4770380c4aeec8dbf38cfae",
-        "drop_when": "Drop once the selected kernel contains the upstream DPU gamma implementation."
+        "drop_when": "Drop once the selected kernel contains the upstream DPU gamma implementation.",
+        "drop_at": "v7.4-rc2",
+        "drop_note": "这一处改动已经在 v7.4-rc2 里，升级时跳过该补丁"
       }
     },
     {
@@ -152,7 +168,9 @@
         "status": "merged",
         "url": "https://github.com/torvalds/linux/commit/5121d76cb9dde74662962cd5678a64abeaf3b3e4",
         "commit": "5121d76cb9dde74662962cd5678a64abeaf3b3e4",
-        "drop_when": "The selected kernel contains the upstream Qualcomm PCIe IOMMU-map parser with provider-width and legacy map handling."
+        "drop_when": "The selected kernel contains the upstream Qualcomm PCIe IOMMU-map parser with provider-width and legacy map handling.",
+        "drop_at": "v7.4-rc2",
+        "drop_note": "这一处改动已经在 v7.4-rc2 里，升级时跳过该补丁"
       }
     },
     {
@@ -166,7 +184,9 @@
         "status": "merged",
         "url": "https://github.com/torvalds/linux/commit/0c79a829af36a94143c747a0ab8f0a8563b17cfa",
         "commit": "0c79a829af36a94143c747a0ab8f0a8563b17cfa",
-        "drop_when": "The selected kernel returns EPROBE_DEFER when PMIC GLINK RPMsg arrives ahead of the platform device."
+        "drop_when": "The selected kernel returns EPROBE_DEFER when PMIC GLINK RPMsg arrives ahead of the platform device.",
+        "drop_at": "v7.4-rc2",
+        "drop_note": "这一处改动已经在 v7.4-rc2 里，升级时跳过该补丁"
       }
     },
     {
@@ -208,7 +228,9 @@
         "status": "merged",
         "url": "https://github.com/torvalds/linux/commit/9e39531ce39a98a77ddcf58f838a50dbf164092c",
         "commit": "9e39531ce39a98a77ddcf58f838a50dbf164092c",
-        "drop_when": "The selected kernel describes SM8750 Adreno 830, its GMU and GPU speed-bin cell."
+        "drop_when": "The selected kernel describes SM8750 Adreno 830, its GMU and GPU speed-bin cell.",
+        "drop_at": "v7.4-rc2",
+        "drop_note": "这一处改动已经在 v7.4-rc2 里，升级时跳过该补丁"
       }
     },
     {
@@ -222,7 +244,9 @@
         "status": "merged",
         "url": "https://github.com/torvalds/linux/commit/c4dc1775c7723e9ed1ff74b649fe72d8aa741eb1",
         "commit": "c4dc1775c7723e9ed1ff74b649fe72d8aa741eb1",
-        "drop_when": "The selected kernel describes the SM8750 Adreno passive cooling maps."
+        "drop_when": "The selected kernel describes the SM8750 Adreno passive cooling maps.",
+        "drop_at": "v7.4-rc2",
+        "drop_note": "这一处改动已经在 v7.4-rc2 里，升级时跳过该补丁"
       }
     },
     {
@@ -236,7 +260,9 @@
         "status": "merged",
         "url": "https://github.com/torvalds/linux/commit/d5eee07a7818e9e65b21d61ef622cd517ab49ddf",
         "commit": "d5eee07a7818e9e65b21d61ef622cd517ab49ddf",
-        "drop_when": "The selected kernel enables Adreno 830 on SM8750 MTP."
+        "drop_when": "The selected kernel enables Adreno 830 on SM8750 MTP.",
+        "drop_at": "v7.4-rc2",
+        "drop_note": "这一处改动已经在 v7.4-rc2 里，升级时跳过该补丁"
       }
     },
     {
@@ -250,7 +276,9 @@
         "status": "merged",
         "url": "https://github.com/torvalds/linux/commit/c9cf34cb19f87cd0637a9f1aecd46640c19d76ca",
         "commit": "c9cf34cb19f87cd0637a9f1aecd46640c19d76ca",
-        "drop_when": "The selected kernel enables Adreno 830 on SM8750 QRD."
+        "drop_when": "The selected kernel enables Adreno 830 on SM8750 QRD.",
+        "drop_at": "v7.4-rc2",
+        "drop_note": "这一处改动已经在 v7.4-rc2 里，升级时跳过该补丁"
       }
     },
     {
@@ -292,7 +320,9 @@
         "status": "merged",
         "url": "https://github.com/torvalds/linux/commit/6b93e8b453fa27a1b6a1d472f3ff8663e6811fae",
         "commit": "6b93e8b453fa27a1b6a1d472f3ff8663e6811fae",
-        "drop_when": "Drop once the selected kernel rounds up the DSC interface width."
+        "drop_when": "Drop once the selected kernel rounds up the DSC interface width.",
+        "drop_at": "v7.4-rc2",
+        "drop_note": "这一处改动已经在 v7.4-rc2 里，升级时跳过该补丁"
       }
     },
     {
@@ -334,7 +364,9 @@
         "status": "merged",
         "url": "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/commit/?id=a2c410365bcff62a2bd199c034de452cbf543360",
         "drop_when": "The stable kernel releases DSP mappings before removing the graph topology.",
-        "commit": "a2c410365bcff62a2bd199c034de452cbf543360"
+        "commit": "a2c410365bcff62a2bd199c034de452cbf543360",
+        "drop_at": "v7.4-rc2",
+        "drop_note": "这一处改动已经在 v7.4-rc2 里，升级时跳过该补丁"
       }
     },
     {
@@ -348,7 +380,9 @@
         "status": "merged",
         "url": "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/commit/?id=1465af8fcc7c8d6efdd29624b6c2cf6f2e3e8be2",
         "drop_when": "The stable kernel validates and bounds raw AudioReach configuration records.",
-        "commit": "1465af8fcc7c8d6efdd29624b6c2cf6f2e3e8be2"
+        "commit": "1465af8fcc7c8d6efdd29624b6c2cf6f2e3e8be2",
+        "drop_at": "v7.4-rc2",
+        "drop_note": "这一处改动已经在 v7.4-rc2 里，升级时跳过该补丁"
       }
     },
     {
@@ -390,7 +424,9 @@
         "status": "merged",
         "url": "https://github.com/torvalds/linux/commit/3b696f0d04fa42e58d2eacffd1365a56ac862db4",
         "commit": "3b696f0d04fa42e58d2eacffd1365a56ac862db4",
-        "drop_when": "Drop when the selected kernel contains 3b696f0d04fa42e58d2eacffd1365a56ac862db4 or the corresponding implementation of device property: Introduce fwnode_graph_for_each_endpoint_scoped()."
+        "drop_when": "Drop when the selected kernel contains 3b696f0d04fa42e58d2eacffd1365a56ac862db4 or the corresponding implementation of device property: Introduce fwnode_graph_for_each_endpoint_scoped().",
+        "drop_at": "v7.4-rc2",
+        "drop_note": "这一处改动已经在 v7.4-rc2 里，升级时跳过该补丁"
       }
     },
     {
@@ -418,7 +454,9 @@
         "status": "merged",
         "url": "https://github.com/torvalds/linux/commit/7574a5187ba8aa72fc4b018574a721c63c55413a",
         "commit": "7574a5187ba8aa72fc4b018574a721c63c55413a",
-        "drop_when": "Drop when the selected kernel contains 7574a5187ba8aa72fc4b018574a721c63c55413a or the corresponding implementation of phy: core: Add devm_phy_get_by_of_node()."
+        "drop_when": "Drop when the selected kernel contains 7574a5187ba8aa72fc4b018574a721c63c55413a or the corresponding implementation of phy: core: Add devm_phy_get_by_of_node().",
+        "drop_at": "v7.4-rc2",
+        "drop_note": "这一处改动已经在 v7.4-rc2 里，升级时跳过该补丁"
       }
     },
     {
@@ -488,7 +526,9 @@
         "status": "merged",
         "url": "https://github.com/torvalds/linux/commit/0ee6c8a921b13944aad03fcc30b18c6de31b8e32",
         "commit": "0ee6c8a921b13944aad03fcc30b18c6de31b8e32",
-        "drop_when": "Drop when the selected kernel contains 0ee6c8a921b13944aad03fcc30b18c6de31b8e32 or the corresponding implementation of media: qcom: camss: Add support for PHY API devices."
+        "drop_when": "Drop when the selected kernel contains 0ee6c8a921b13944aad03fcc30b18c6de31b8e32 or the corresponding implementation of media: qcom: camss: Add support for PHY API devices.",
+        "drop_at": "v7.4-rc2",
+        "drop_note": "这一处改动已经在 v7.4-rc2 里，升级时跳过该补丁"
       }
     },
     {
@@ -502,7 +542,9 @@
         "status": "merged",
         "url": "https://github.com/torvalds/linux/commit/ba5752445d3dd69c772560330c812ccb99ad6e18",
         "commit": "ba5752445d3dd69c772560330c812ccb99ad6e18",
-        "drop_when": "Drop when the selected kernel contains ba5752445d3dd69c772560330c812ccb99ad6e18 or the corresponding implementation of media: qcom: camss: Use data-lanes starting at 1 for new CSIPHY mode."
+        "drop_when": "Drop when the selected kernel contains ba5752445d3dd69c772560330c812ccb99ad6e18 or the corresponding implementation of media: qcom: camss: Use data-lanes starting at 1 for new CSIPHY mode.",
+        "drop_at": "v7.4-rc2",
+        "drop_note": "这一处改动已经在 v7.4-rc2 里，升级时跳过该补丁"
       }
     },
     {
