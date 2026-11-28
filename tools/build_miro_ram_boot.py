@@ -306,7 +306,7 @@ def build_miro_dtb(src_dtb: Path, out_dtb: Path, work_dir: Path) -> None:
 			}};
 		}};
 		isp@ac04000 {{ status = "disabled"; }};
-		video-codec@aa00000 {{ status = "disabled"; }};
+		video-codec@aa00000 {{ status = "okay"; }};
 		mmc@8804000 {{ status = "disabled"; }};
 		codec@7660000 {{
 			pinctrl-0 = <0x7f01 0x7f02>;
