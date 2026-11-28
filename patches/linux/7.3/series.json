@@ -3819,6 +3819,90 @@
       "original_parent": "a962751efce7470c665f67217a50f65066de2e75",
       "tree": "e08cdb7d7004e4d7712f837e001fbcb140210865",
       "committer_date": "2026-11-24T17:22:58+08:00"
+    },
+    {
+      "file": "0465-LOCAL-drm-msm-dsi-use-the-dsc-1-2-rc-table-and-keep-dsi-powered-while-blanked.patch",
+      "sha256": "ca8ebe07a5b7bf5939ccd012868c125765badd8d5083d4010545ec6d8d09ec66",
+      "upstream": {
+        "status": "downstream",
+        "url": "https://gitlab.freedesktop.org/drm/msm",
+        "drop_when": "drm/msm/dsi: use the DSC 1.2 RC table and keep DSI powered while blanked"
+      },
+      "original_commit": "30fff03b90846d17a55d9658608988539c64ea4d",
+      "original_parent": "4fa107def5f72a6f31720c07997bb8695be3fad7",
+      "tree": "205d65252630dd58576fba41c45e889d5f4ca86f"
+    },
+    {
+      "file": "0466-LOCAL-drm-msm-expose-gpu-busy-percentage-and-temperature.patch",
+      "sha256": "d796334d86dba6f5c8412b6e127ce943f98d89f97764d60e0ea3035c62e9f932",
+      "upstream": {
+        "status": "downstream",
+        "url": "https://gitlab.freedesktop.org/drm/msm",
+        "drop_when": "drm/msm: expose GPU busy percentage and temperature"
+      },
+      "original_commit": "86398e2abf89d790729377f34c43a001c5765d16",
+      "original_parent": "30fff03b90846d17a55d9658608988539c64ea4d",
+      "tree": "fad2481bdcbf9f8e2438b13e6ca31ba74b3d0d1e"
+    },
+    {
+      "file": "0467-LOCAL-drm-panel-novatek-nt37801-add-xiaomi-o11u-support.patch",
+      "sha256": "822883099764991ce1b007c41354292ed1ee91953e2b034dad0b0081fe0a2352",
+      "upstream": {
+        "status": "downstream",
+        "url": "https://gitlab.freedesktop.org/drm/msm",
+        "drop_when": "drm/panel: novatek-nt37801: add Xiaomi o11u support"
+      },
+      "original_commit": "f4ce4fc77884da53e7da6d060264916746e9a044",
+      "original_parent": "86398e2abf89d790729377f34c43a001c5765d16",
+      "tree": "a0ada4a73ac9156fe2e1c6e2210ff061a47d09db"
+    },
+    {
+      "file": "0468-LOCAL-drm-msm-dpu-skip-colour-processing-setup-while-the-crtc-is-inactive.patch",
+      "sha256": "de9f30c86e5a9a909f1ade2856e3b8cc108d31391077655a74da588961647072",
+      "upstream": {
+        "status": "downstream",
+        "url": "https://gitlab.freedesktop.org/drm/msm",
+        "drop_when": "drm/msm/dpu: skip colour processing setup while the CRTC is inactive"
+      },
+      "original_commit": "d4d73f4f99c6be7f09a260985c46749f2e19449a",
+      "original_parent": "f4ce4fc77884da53e7da6d060264916746e9a044",
+      "tree": "9147e520b3a174cb7ba12f62a95ce53d1a2b4dbf"
+    },
+    {
+      "file": "0469-LOCAL-input-focaltech-ft3683-spi-add-the-o11u-touchscreen-controller.patch",
+      "sha256": "50fddefe85d7b141c8caaed6ab6e3cfe9ae036b08615ab7b9800aa669abd7633",
+      "upstream": {
+        "status": "downstream",
+        "url": "https://gitlab.freedesktop.org/drm/msm",
+        "drop_when": "Input: focaltech_ft3683_spi - add the o11u touchscreen controller"
+      },
+      "original_commit": "c25288c0616a22dae5b5b79ba978b11af3790729",
+      "original_parent": "d4d73f4f99c6be7f09a260985c46749f2e19449a",
+      "tree": "bc5f3fc5606369e3d93aad472e2931296e705086"
+    },
+    {
+      "file": "0470-LOCAL-power-supply-supply-add-the-miro-mca-charger-driver.patch",
+      "sha256": "d306163d73d01791a3099ccf6ddeffbf523104b0f655b1bf4ce634b34a7c79ec",
+      "upstream": {
+        "status": "downstream",
+        "url": "https://gitlab.freedesktop.org/drm/msm",
+        "drop_when": "power: supply: add the miro MCA charger driver"
+      },
+      "original_commit": "9f99325cc095aa7298ac23f3c63085768ad1d0df",
+      "original_parent": "c25288c0616a22dae5b5b79ba978b11af3790729",
+      "tree": "6dfc4d675c73aa639e0949f060a8a5e17a0e87ce"
+    },
+    {
+      "file": "0471-LOCAL-asoc-add-the-tfa9865-speaker-amplifier-and-the-miro-machine-wiring.patch",
+      "sha256": "f1f3cc1ba51193a1394e6fa7f38d55407f93b27c3936aca9320f1cefd1677a6e",
+      "upstream": {
+        "status": "downstream",
+        "url": "https://gitlab.freedesktop.org/drm/msm",
+        "drop_when": "ASoC: add the TFA9865 speaker amplifier and the miro machine wiring"
+      },
+      "original_commit": "d9841b31ee76e10a4424195fe5e172861bf223ca",
+      "original_parent": "9f99325cc095aa7298ac23f3c63085768ad1d0df",
+      "tree": "1976b82cf99d4d9e57cce17b07d0b02ee91ac838"
     }
   ],
   "provenance": {

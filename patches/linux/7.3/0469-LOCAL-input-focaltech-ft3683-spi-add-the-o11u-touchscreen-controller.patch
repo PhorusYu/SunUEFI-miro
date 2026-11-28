@@ -1,0 +1,109 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Phorus <littleyuer666@qq.com>
+Date: Sat, 28 Nov 2026 23:51:54 +0800
+Subject: [PATCH] Input: focaltech_ft3683_spi - add the o11u touchscreen
+ controller
+
+SPI touchscreen used on the Xiaomi Redmi K80 Pro: reports multitouch through
+the input subsystem and exposes the panel's touch ranges through the usual
+device-tree properties.
+---
+ drivers/input/touchscreen/Kconfig             |  8 +++++++
+ drivers/input/touchscreen/Makefile            |  1 +
+ .../input/touchscreen/focaltech_ft3683_spi.c  | 22 +++++++++++++------
+ 3 files changed, 24 insertions(+), 7 deletions(-)
+
+diff --git a/drivers/input/touchscreen/Kconfig b/drivers/input/touchscreen/Kconfig
+index 064b877d5..b6fd68f8f 100644
+--- a/drivers/input/touchscreen/Kconfig
++++ b/drivers/input/touchscreen/Kconfig
+@@ -1416,4 +1416,12 @@ config TOUCHSCREEN_HIMAX_HX83112B
+ 
+ source "drivers/input/touchscreen/nt36532e/Kconfig"
+ 
++config TOUCHSCREEN_FOCALTECH_FT3683_SPI
++	tristate "FocalTech FT3683 SPI touchscreen driver"
++	depends on SPI_MASTER
++	help
++	  Say Y here to enable support for FocalTech FT3683 SPI touchscreens.
++
++	  If unsure, say N.
++
+ endif
+diff --git a/drivers/input/touchscreen/Makefile b/drivers/input/touchscreen/Makefile
+index aff201044..0b25cc2a2 100644
+--- a/drivers/input/touchscreen/Makefile
++++ b/drivers/input/touchscreen/Makefile
+@@ -120,3 +120,4 @@ obj-$(CONFIG_TOUCHSCREEN_IQS7211)	+= iqs7211.o
+ obj-$(CONFIG_TOUCHSCREEN_ZINITIX)	+= zinitix.o
+ obj-$(CONFIG_TOUCHSCREEN_HIMAX_HX83112B)	+= himax_hx83112b.o
+ obj-$(CONFIG_TOUCHSCREEN_NT36532E_SPI)	+= nt36532e/
++obj-$(CONFIG_TOUCHSCREEN_FOCALTECH_FT3683_SPI)	+= focaltech_ft3683_spi.o
+diff --git a/drivers/input/touchscreen/focaltech_ft3683_spi.c b/drivers/input/touchscreen/focaltech_ft3683_spi.c
+index 6e4e974b5..9a62cbe37 100644
+--- a/drivers/input/touchscreen/focaltech_ft3683_spi.c
++++ b/drivers/input/touchscreen/focaltech_ft3683_spi.c
+@@ -20,7 +20,9 @@
+ #define FTS_DEFAULT_MAX_Y		3200
+ #define FTS_SPI_HDR_LEN			7
+ #define FTS_SPI_CRC_LEN			2
+-#define FTS_TOUCH_BUF_LEN		(4 + 6 * FTS_MAX_POINTS)
++#define FTS_TOUCH_V1_POINT_LEN		6
++#define FTS_TOUCH_V2_POINT_LEN		8
++#define FTS_TOUCH_BUF_LEN		(4 + FTS_TOUCH_V2_POINT_LEN * FTS_MAX_POINTS)
+ #define FTS_XFER_BUF_SIZE		(FTS_SPI_HDR_LEN + FTS_TOUCH_BUF_LEN + FTS_SPI_CRC_LEN)
+ 
+ #define FTS_REG_TOUCH_DATA		0x01
+@@ -147,6 +149,7 @@ static irqreturn_t fts_irq_handler(int irq, void *dev_id)
+ 	struct ft3683_ts *ts = dev_id;
+ 	u8 buf[FTS_TOUCH_BUF_LEN];
+ 	u8 mode, points;
++	unsigned int records;
+ 	int i, ret;
+ 
+ 	ret = fts_read(ts, FTS_REG_TOUCH_DATA, buf, sizeof(buf));
+@@ -157,17 +160,19 @@ static irqreturn_t fts_irq_handler(int irq, void *dev_id)
+ 
+ 	mode = buf[1] >> 4;
+ 	points = buf[1] & 0x0F;
+-	if (points > FTS_MAX_POINTS)
+-		points = FTS_MAX_POINTS;
++	if ((mode != 0 && mode != 2) || points > FTS_MAX_POINTS)
++		return IRQ_HANDLED;
+ 
+-	for (i = 0; i < points; i++) {
++	/* V1 counts active fingers; its records can also include finger-up events. */
++	records = mode == 2 || !points ? points : FTS_MAX_POINTS;
++	for (i = 0; i < records; i++) {
+ 		size_t off;
+ 		u8 ev, id;
+ 		u16 px, py;
+ 		bool down;
+ 
+ 		if (mode == 2) {
+-			off = 4 + 6 * i;
++			off = 4 + FTS_TOUCH_V2_POINT_LEN * i;
+ 			if (off + 5 >= sizeof(buf))
+ 				break;
+ 			px = (((buf[off] & 0x0F) << 12) |
+@@ -177,7 +182,10 @@ static irqreturn_t fts_irq_handler(int irq, void *dev_id)
+ 			      (buf[off + 3] << 4) |
+ 			      (buf[off + 4] & 0x0F)) >> 4;
+ 		} else if (mode == 0) {
+-			off = 2 + 6 * i;
++			off = 2 + FTS_TOUCH_V1_POINT_LEN * i;
++			/* V1 terminates its record list with an invalid point ID. */
++			if ((buf[off + 2] >> 4) >= FTS_MAX_POINTS)
++				break;
+ 			if (off + 5 >= sizeof(buf))
+ 				break;
+ 			px = (((buf[off] & 0x0F) << 11) |
+@@ -185,7 +193,7 @@ static irqreturn_t fts_irq_handler(int irq, void *dev_id)
+ 			      ((buf[off + 4] >> 5) & 0x07)) / 10;
+ 			py = (((buf[off + 2] & 0x0F) << 11) |
+ 			      (buf[off + 3] << 3) |
+-			      ((buf[off + 4] >> 3) & 0x07)) / 10;
++			      ((buf[off + 4] >> 2) & 0x07)) / 10;
+ 		} else {
+ 			break;
+ 		}

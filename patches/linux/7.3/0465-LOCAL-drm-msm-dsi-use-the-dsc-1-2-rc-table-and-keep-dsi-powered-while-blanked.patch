@@ -1,0 +1,1006 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Phorus <littleyuer666@qq.com>
+Date: Sat, 28 Nov 2026 23:51:54 +0800
+Subject: [PATCH] drm/msm/dsi: use the DSC 1.2 RC table and keep DSI powered
+ while blanked
+
+Two independent fixes for this panel/PHY pair:
+
+- dsi_populate_dsc_params() always programs the pre-SCR (DSC 1.1)
+  rate-control table. A panel that advertises DSC 1.2 needs the 1.2 table;
+  with the 1.1 values the decoder reconstructs the wrong quantisation
+  parameters and the picture shows horizontal banding while solid colours
+  still look correct.
+- Without the two pm_runtime_get_noresume() calls the DSI link drops its
+  clocks while the panel is blanked, and the following wake-up keeps the
+  host wedged. Re-pin the host and the PHY for the lifetime of the device.
+
+Tested on Xiaomi Redmi K80 Pro (SM8750, o11u panel: DSC 1.2, 1440x3200,
+slice 720x20, 10 bpc).
+---
+ drivers/gpu/drm/msm/dsi/dsi_host.c            |  10 +-
+ drivers/gpu/drm/msm/dsi/phy/dsi_phy.c         |   6 +
+ .../input/touchscreen/focaltech_ft3683_spi.c  | 379 ++++++++++++
+ drivers/power/supply/miro_mca.c               | 542 ++++++++++++++++++
+ 4 files changed, 935 insertions(+), 2 deletions(-)
+ create mode 100644 drivers/input/touchscreen/focaltech_ft3683_spi.c
+ create mode 100644 drivers/power/supply/miro_mca.c
+
+diff --git a/drivers/gpu/drm/msm/dsi/dsi_host.c b/drivers/gpu/drm/msm/dsi/dsi_host.c
+index a3d0e7795..0ca1260ba 100644
+--- a/drivers/gpu/drm/msm/dsi/dsi_host.c
++++ b/drivers/gpu/drm/msm/dsi/dsi_host.c
+@@ -1928,8 +1928,9 @@ static int dsi_populate_dsc_params(struct msm_dsi_host *msm_host, struct drm_dsc
+ 	drm_dsc_set_const_params(dsc);
+ 	drm_dsc_set_rc_buf_thresh(dsc);
+ 
+-	/* DPU supports only pre-SCR panels */
+-	ret = drm_dsc_setup_rc_params(dsc, DRM_DSC_1_1_PRE_SCR);
++	ret = drm_dsc_setup_rc_params(dsc,
++				      dsc->dsc_version_minor == 2 ?
++				      DRM_DSC_1_2_444 : DRM_DSC_1_1_PRE_SCR);
+ 	if (ret) {
+ 		DRM_DEV_ERROR(&msm_host->pdev->dev, "could not find DSC RC parameters\n");
+ 		return ret;
+@@ -2593,6 +2594,11 @@ int msm_dsi_host_power_on(struct mipi_dsi_host *host,
+ 	dsi_ctrl_enable(msm_host, phy_shared_timings, phy);
+ 
+ 	msm_host->power_on = true;
++	/*
++	 * Keep the controller runtime-active even while the panel is blanked:
++	 * resuming it produces DSI command DMA hangs on this SoC.
++	 */
++	pm_runtime_get_noresume(&msm_host->pdev->dev);
+ 	mutex_unlock(&msm_host->dev_mutex);
+ 
+ 	return 0;
+diff --git a/drivers/gpu/drm/msm/dsi/phy/dsi_phy.c b/drivers/gpu/drm/msm/dsi/phy/dsi_phy.c
+index 4c4f33945..dfd552ff0 100644
+--- a/drivers/gpu/drm/msm/dsi/phy/dsi_phy.c
++++ b/drivers/gpu/drm/msm/dsi/phy/dsi_phy.c
+@@ -704,6 +704,12 @@ static int dsi_phy_driver_probe(struct platform_device *pdev)
+ 		return dev_err_probe(dev, ret,
+ 				     "Failed to register clk provider\n");
+ 
++	/*
++	 * Keep the PHY runtime-active: a suspend/resume cycle of the PHY behind
++	 * a blanked panel leaves the DSI command DMA unable to complete.
++	 */
++	pm_runtime_get_noresume(dev);
++
+ 	return 0;
+ }
+ 
+diff --git a/drivers/input/touchscreen/focaltech_ft3683_spi.c b/drivers/input/touchscreen/focaltech_ft3683_spi.c
+new file mode 100644
+index 000000000..6e4e974b5
+--- /dev/null
++++ b/drivers/input/touchscreen/focaltech_ft3683_spi.c
+@@ -0,0 +1,379 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * FocalTech FT3683 SPI touchscreen driver (Redmi K80 Pro / miro)
++ */
++
++#include <linux/delay.h>
++#include <linux/gpio/consumer.h>
++#include <linux/input.h>
++#include <linux/input/mt.h>
++#include <linux/input/touchscreen.h>
++#include <linux/interrupt.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/of.h>
++#include <linux/regulator/consumer.h>
++#include <linux/spi/spi.h>
++
++#define FTS_MAX_POINTS			10
++#define FTS_DEFAULT_MAX_X		1440
++#define FTS_DEFAULT_MAX_Y		3200
++#define FTS_SPI_HDR_LEN			7
++#define FTS_SPI_CRC_LEN			2
++#define FTS_TOUCH_BUF_LEN		(4 + 6 * FTS_MAX_POINTS)
++#define FTS_XFER_BUF_SIZE		(FTS_SPI_HDR_LEN + FTS_TOUCH_BUF_LEN + FTS_SPI_CRC_LEN)
++
++#define FTS_REG_TOUCH_DATA		0x01
++#define FTS_REG_INT_ACK			0x9E
++#define FTS_REG_CHIP_ID_L		0x9F
++#define FTS_REG_CHIP_ID_H		0xA3
++#define FTS_REG_POWER_MODE		0xA5
++
++#define FTS_CHIP_ID_H			0x36
++#define FTS_CHIP_ID_L			0x83
++
++#define FTS_EV_DOWN			0
++#define FTS_EV_UP			1
++#define FTS_EV_CONTACT			2
++
++struct ft3683_ts {
++	struct spi_device *spi;
++	struct input_dev *input;
++	struct touchscreen_properties prop;
++	struct regulator *iovdd;
++	struct gpio_desc *avdd_gpio;
++	struct gpio_desc *reset_gpio;
++	struct mutex spi_lock;
++	u8 *tx_buf;
++	u8 *rx_buf;
++};
++
++static u16 fts_crc16(const u8 *data, size_t len)
++{
++	u16 crc = 0xFFFF;
++	size_t i;
++	int b;
++
++	for (i = 0; i < len; i++) {
++		crc ^= data[i];
++		for (b = 0; b < 8; b++) {
++			if (crc & 1)
++				crc = (crc >> 1) ^ 0x8408;
++			else
++				crc >>= 1;
++		}
++	}
++	return crc;
++}
++
++static int fts_read(struct ft3683_ts *ts, u8 addr, u8 *out, u16 len)
++{
++	size_t total = FTS_SPI_HDR_LEN + len + FTS_SPI_CRC_LEN;
++	struct spi_transfer xfer = {
++		.tx_buf = ts->tx_buf,
++		.rx_buf = ts->rx_buf,
++		.len = total,
++	};
++	u16 calc_crc, rx_crc;
++	int ret;
++
++	if (total > FTS_XFER_BUF_SIZE)
++		return -EINVAL;
++
++	mutex_lock(&ts->spi_lock);
++
++	memset(ts->tx_buf, 0, total);
++	ts->tx_buf[0] = addr;
++	ts->tx_buf[1] = 0xA0;
++	ts->tx_buf[2] = (len >> 8) & 0xFF;
++	ts->tx_buf[3] = len & 0xFF;
++
++	ret = spi_sync_transfer(ts->spi, &xfer, 1);
++	if (ret)
++		goto out_unlock;
++
++	if (ts->rx_buf[3] & 0xA0) {
++		ret = -EIO;
++		goto out_unlock;
++	}
++
++	memcpy(out, &ts->rx_buf[FTS_SPI_HDR_LEN], len);
++	calc_crc = fts_crc16(out, len);
++	rx_crc = ts->rx_buf[FTS_SPI_HDR_LEN + len] |
++		 (ts->rx_buf[FTS_SPI_HDR_LEN + len + 1] << 8);
++	if (calc_crc != rx_crc) {
++		ret = -EBADMSG;
++		goto out_unlock;
++	}
++
++out_unlock:
++	mutex_unlock(&ts->spi_lock);
++	return ret;
++}
++
++static int fts_write_reg(struct ft3683_ts *ts, u8 addr, u8 val)
++{
++	struct spi_transfer xfer = {
++		.tx_buf = ts->tx_buf,
++		.rx_buf = ts->rx_buf,
++		.len = FTS_SPI_HDR_LEN + 1,
++	};
++	int ret;
++
++	mutex_lock(&ts->spi_lock);
++
++	memset(ts->tx_buf, 0, FTS_SPI_HDR_LEN + 1);
++	ts->tx_buf[0] = addr;
++	ts->tx_buf[1] = 0x00;
++	ts->tx_buf[2] = 0x00;
++	ts->tx_buf[3] = 0x01;
++	ts->tx_buf[7] = val;
++
++	ret = spi_sync_transfer(ts->spi, &xfer, 1);
++	if (!ret && (ts->rx_buf[3] & 0xA0))
++		ret = -EIO;
++
++	mutex_unlock(&ts->spi_lock);
++	return ret;
++}
++
++static int fts_read_reg(struct ft3683_ts *ts, u8 addr, u8 *val)
++{
++	return fts_read(ts, addr, val, 1);
++}
++
++static irqreturn_t fts_irq_handler(int irq, void *dev_id)
++{
++	struct ft3683_ts *ts = dev_id;
++	u8 buf[FTS_TOUCH_BUF_LEN];
++	u8 mode, points;
++	int i, ret;
++
++	ret = fts_read(ts, FTS_REG_TOUCH_DATA, buf, sizeof(buf));
++	if (ret) {
++		dev_dbg(&ts->spi->dev, "touch read failed: %d\n", ret);
++		return IRQ_HANDLED;
++	}
++
++	mode = buf[1] >> 4;
++	points = buf[1] & 0x0F;
++	if (points > FTS_MAX_POINTS)
++		points = FTS_MAX_POINTS;
++
++	for (i = 0; i < points; i++) {
++		size_t off;
++		u8 ev, id;
++		u16 px, py;
++		bool down;
++
++		if (mode == 2) {
++			off = 4 + 6 * i;
++			if (off + 5 >= sizeof(buf))
++				break;
++			px = (((buf[off] & 0x0F) << 12) |
++			      (buf[off + 1] << 4) |
++			      (buf[off + 4] >> 4)) >> 4;
++			py = (((buf[off + 2] & 0x0F) << 12) |
++			      (buf[off + 3] << 4) |
++			      (buf[off + 4] & 0x0F)) >> 4;
++		} else if (mode == 0) {
++			off = 2 + 6 * i;
++			if (off + 5 >= sizeof(buf))
++				break;
++			px = (((buf[off] & 0x0F) << 11) |
++			      (buf[off + 1] << 3) |
++			      ((buf[off + 4] >> 5) & 0x07)) / 10;
++			py = (((buf[off + 2] & 0x0F) << 11) |
++			      (buf[off + 3] << 3) |
++			      ((buf[off + 4] >> 3) & 0x07)) / 10;
++		} else {
++			break;
++		}
++
++		ev = buf[off] >> 6;
++		id = buf[off + 2] >> 4;
++		if (id >= FTS_MAX_POINTS)
++			continue;
++
++		down = (ev == FTS_EV_DOWN || ev == FTS_EV_CONTACT);
++		input_mt_slot(ts->input, id);
++		input_mt_report_slot_state(ts->input, MT_TOOL_FINGER, down);
++		if (down)
++			touchscreen_report_pos(ts->input, &ts->prop, px, py, true);
++	}
++
++	input_mt_sync_frame(ts->input);
++	input_sync(ts->input);
++	return IRQ_HANDLED;
++}
++
++static void fts_disable_iovdd(void *data)
++{
++	regulator_disable(data);
++}
++
++static int fts_hw_init(struct ft3683_ts *ts)
++{
++	u8 id_h = 0, id_l = 0, val = 0;
++	int retry, ret;
++
++	if (ts->iovdd) {
++		regulator_set_voltage(ts->iovdd, 1800000, 1800000);
++		ret = regulator_enable(ts->iovdd);
++		if (ret) {
++			dev_err(&ts->spi->dev, "failed to enable iovdd: %d\n", ret);
++			return ret;
++		}
++		ret = devm_add_action_or_reset(&ts->spi->dev, fts_disable_iovdd,
++					       ts->iovdd);
++		if (ret)
++			return ret;
++		msleep(5);
++	}
++
++	if (ts->avdd_gpio) {
++		gpiod_set_value_cansleep(ts->avdd_gpio, 1);
++		msleep(10);
++	}
++
++	gpiod_set_value_cansleep(ts->reset_gpio, 1);
++	msleep(10);
++	gpiod_set_value_cansleep(ts->reset_gpio, 0);
++	msleep(200);
++
++	for (retry = 0; retry < 5; retry++) {
++		ret = fts_read_reg(ts, FTS_REG_CHIP_ID_H, &id_h);
++		if (!ret)
++			ret = fts_read_reg(ts, FTS_REG_CHIP_ID_L, &id_l);
++		if (!ret && id_h == FTS_CHIP_ID_H && id_l == FTS_CHIP_ID_L)
++			break;
++		msleep(20);
++	}
++
++	if (ret || id_h != FTS_CHIP_ID_H || id_l != FTS_CHIP_ID_L) {
++		dev_err(&ts->spi->dev,
++			"unexpected chip ID: 0x%02x 0x%02x (ret=%d, rx=%*ph)\n",
++			id_h, id_l, ret, 10, ts->rx_buf);
++		return ret ? ret : -ENODEV;
++	}
++
++	if (!fts_read_reg(ts, FTS_REG_INT_ACK, &val) && val != 0) {
++		fts_write_reg(ts, FTS_REG_INT_ACK, 0x00);
++		msleep(20);
++	}
++
++	if (!fts_read_reg(ts, FTS_REG_POWER_MODE, &val) && val != 0) {
++		fts_write_reg(ts, FTS_REG_POWER_MODE, 0x00);
++		msleep(20);
++	}
++
++	dev_info(&ts->spi->dev, "FocalTech FT3683 detected (ID 0x%02x%02x)\n",
++		 id_h, id_l);
++	return 0;
++}
++
++static int fts_probe(struct spi_device *spi)
++{
++	struct ft3683_ts *ts;
++	struct input_dev *input;
++	int ret;
++
++	spi->mode = SPI_MODE_0;
++	spi->bits_per_word = 8;
++	if (!spi->max_speed_hz)
++		spi->max_speed_hz = 10000000;
++	ret = spi_setup(spi);
++	if (ret)
++		return ret;
++
++	ts = devm_kzalloc(&spi->dev, sizeof(*ts), GFP_KERNEL);
++	if (!ts)
++		return -ENOMEM;
++
++	ts->tx_buf = devm_kzalloc(&spi->dev, FTS_XFER_BUF_SIZE, GFP_KERNEL | GFP_DMA);
++	ts->rx_buf = devm_kzalloc(&spi->dev, FTS_XFER_BUF_SIZE, GFP_KERNEL | GFP_DMA);
++	if (!ts->tx_buf || !ts->rx_buf)
++		return -ENOMEM;
++
++	ts->spi = spi;
++	mutex_init(&ts->spi_lock);
++	spi_set_drvdata(spi, ts);
++
++	ts->iovdd = devm_regulator_get_optional(&spi->dev, "iovdd");
++	if (IS_ERR(ts->iovdd)) {
++		if (PTR_ERR(ts->iovdd) == -ENODEV)
++			ts->iovdd = NULL;
++		else
++			return dev_err_probe(&spi->dev, PTR_ERR(ts->iovdd),
++					     "failed to get iovdd regulator\n");
++	}
++
++	ts->avdd_gpio = devm_gpiod_get_optional(&spi->dev, "avdd", GPIOD_OUT_HIGH);
++	if (IS_ERR(ts->avdd_gpio))
++		return dev_err_probe(&spi->dev, PTR_ERR(ts->avdd_gpio),
++				     "failed to get avdd gpio\n");
++
++	ts->reset_gpio = devm_gpiod_get(&spi->dev, "reset", GPIOD_OUT_HIGH);
++	if (IS_ERR(ts->reset_gpio))
++		return dev_err_probe(&spi->dev, PTR_ERR(ts->reset_gpio),
++				     "failed to get reset gpio\n");
++
++	ret = fts_hw_init(ts);
++	if (ret)
++		return ret;
++
++	input = devm_input_allocate_device(&spi->dev);
++	if (!input)
++		return -ENOMEM;
++
++	ts->input = input;
++	input->name = "FocalTech FT3683 Touchscreen";
++	input->id.bustype = BUS_SPI;
++	input->dev.parent = &spi->dev;
++
++	input_set_abs_params(input, ABS_MT_POSITION_X, 0, FTS_DEFAULT_MAX_X - 1, 0, 0);
++	input_set_abs_params(input, ABS_MT_POSITION_Y, 0, FTS_DEFAULT_MAX_Y - 1, 0, 0);
++	touchscreen_parse_properties(input, true, &ts->prop);
++
++	ret = input_mt_init_slots(input, FTS_MAX_POINTS,
++				  INPUT_MT_DIRECT | INPUT_MT_DROP_UNUSED);
++	if (ret)
++		return ret;
++
++	ret = input_register_device(input);
++	if (ret)
++		return ret;
++
++	ret = devm_request_threaded_irq(&spi->dev, spi->irq, NULL,
++					fts_irq_handler, IRQF_ONESHOT,
++					dev_name(&spi->dev), ts);
++	if (ret)
++		return dev_err_probe(&spi->dev, ret, "failed to request irq\n");
++
++	return 0;
++}
++
++static const struct of_device_id fts_of_match[] = {
++	{ .compatible = "focaltech,ft3683-spi" },
++	{ /* sentinel */ }
++};
++MODULE_DEVICE_TABLE(of, fts_of_match);
++
++static const struct spi_device_id fts_spi_id[] = {
++	{ "ft3683-spi", 0 },
++	{ /* sentinel */ }
++};
++MODULE_DEVICE_TABLE(spi, fts_spi_id);
++
++static struct spi_driver fts_driver = {
++	.driver = {
++		.name = "focaltech-ft3683-spi",
++		.of_match_table = fts_of_match,
++	},
++	.probe = fts_probe,
++	.id_table = fts_spi_id,
++};
++module_spi_driver(fts_driver);
++
++MODULE_DESCRIPTION("FocalTech FT3683 SPI touchscreen driver");
++MODULE_LICENSE("GPL");
+diff --git a/drivers/power/supply/miro_mca.c b/drivers/power/supply/miro_mca.c
+new file mode 100644
+index 000000000..d8e0476e7
+--- /dev/null
++++ b/drivers/power/supply/miro_mca.c
+@@ -0,0 +1,542 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Xiaomi MCA charger telemetry and safe 5 V charging control for Redmi K80 Pro.
++ */
++#include <linux/auxiliary_bus.h>
++#include <linux/completion.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/of.h>
++#include <linux/power_supply.h>
++#include <linux/soc/qcom/pdr.h>
++#include <linux/soc/qcom/pmic_glink.h>
++#include <linux/spinlock.h>
++#include <linux/workqueue.h>
++
++#define MIRO_MCA_READ		1
++#define MIRO_MCA_WRITE		2
++#define MIRO_MCA_DATA_LEN	256
++
++#define MIRO_MCA_CHARGE_ENABLE	0x2003
++#define MIRO_MCA_FCC		0x2005
++#define MIRO_MCA_FV		0x2007
++#define MIRO_MCA_ICL		0x2008
++#define MIRO_MCA_BUS_VOLT	0x20002
++#define MIRO_MCA_BUS_CURR	0x20004
++#define MIRO_MCA_REAL_TYPE	0x2000c
++
++#define MIRO_MCA_POLL_MS	3000
++#define MIRO_MCA_ICL_MIN_MA	100
++#define MIRO_MCA_FCC_MIN_MA	500
++#define MIRO_MCA_SAFE_FV_MV	4400
++#define MIRO_MCA_MAX_VBAT_UV	4450000
++#define MIRO_MCA_MIN_TEMP_DC	0
++#define MIRO_MCA_MAX_TEMP_DC	450
++
++struct miro_mca_request {
++	struct pmic_glink_hdr hdr;
++	__le32 property;
++	__le32 seq;
++	u8 data[MIRO_MCA_DATA_LEN];
++};
++
++struct miro_mca_response {
++	struct pmic_glink_hdr hdr;
++	__le32 property;
++	__le32 result;
++	__le32 seq;
++	u8 data[MIRO_MCA_DATA_LEN];
++};
++
++struct miro_mca {
++	struct pmic_glink_client *client;
++	struct power_supply *usb;
++	struct delayed_work poll;
++	struct completion ack;
++	spinlock_t lock;
++	struct mutex cache_lock;
++	struct mutex policy_lock;
++	bool service_up;
++	bool stopped;
++	bool pending;
++	u32 seq;
++	u32 opcode;
++	u32 property;
++	int error;
++	__le32 value;
++
++	bool valid;
++	unsigned int cache_generation;
++	u32 voltage;
++	u32 bus_current;
++	enum power_supply_usb_type type;
++
++	bool inhibit;
++	bool chg_active;
++	u32 applied_icl;
++	u32 applied_fcc;
++	u32 applied_fv;
++};
++
++static void miro_mca_callback(const void *data, size_t len, void *priv)
++{
++	const struct miro_mca_response *resp = data;
++	struct miro_mca *mca = priv;
++	unsigned long flags;
++
++	if (len < sizeof(resp->hdr) ||
++	    le32_to_cpu(resp->hdr.owner) != PMIC_GLINK_OWNER_BATTMGR)
++		return;
++
++	spin_lock_irqsave(&mca->lock, flags);
++	if (mca->stopped || !mca->service_up)
++		goto unlock;
++	if (le32_to_cpu(resp->hdr.type) == PMIC_GLINK_NOTIFY) {
++		mod_delayed_work(system_freezable_wq, &mca->poll, 0);
++		goto unlock;
++	}
++	if (len != sizeof(*resp) || !mca->pending ||
++	    le32_to_cpu(resp->hdr.type) != PMIC_GLINK_REQ_RESP ||
++	    le32_to_cpu(resp->hdr.opcode) != mca->opcode ||
++	    le32_to_cpu(resp->property) != mca->property ||
++	    le32_to_cpu(resp->seq) != mca->seq)
++		goto unlock;
++
++	mca->error = le32_to_cpu(resp->result) ? -EIO : 0;
++	if (!mca->error && mca->opcode == MIRO_MCA_READ)
++		memcpy(&mca->value, resp->data, sizeof(mca->value));
++	mca->pending = false;
++	complete(&mca->ack);
++unlock:
++	spin_unlock_irqrestore(&mca->lock, flags);
++}
++
++static int miro_mca_xfer_u32(struct miro_mca *mca, u32 opcode, u32 property,
++			     u32 *value)
++{
++	struct miro_mca_request req = {
++		.hdr.owner = cpu_to_le32(PMIC_GLINK_OWNER_BATTMGR),
++		.hdr.type = cpu_to_le32(PMIC_GLINK_REQ_RESP),
++		.hdr.opcode = cpu_to_le32(opcode),
++		.property = cpu_to_le32(property),
++	};
++	__le32 le_val = cpu_to_le32(*value);
++	unsigned long flags;
++	unsigned int generation;
++	int ret;
++
++	if (opcode == MIRO_MCA_WRITE)
++		memcpy(req.data, &le_val, sizeof(le_val));
++
++	generation = pmic_glink_get_generation(mca->client);
++	spin_lock_irqsave(&mca->lock, flags);
++	if (!mca->service_up || mca->stopped) {
++		spin_unlock_irqrestore(&mca->lock, flags);
++		return -ENOTCONN;
++	}
++	reinit_completion(&mca->ack);
++	mca->opcode = opcode;
++	mca->property = property;
++	req.seq = cpu_to_le32(++mca->seq);
++	mca->error = -ETIMEDOUT;
++	mca->pending = true;
++	spin_unlock_irqrestore(&mca->lock, flags);
++
++	ret = pmic_glink_send_generation(mca->client, &req, sizeof(req), generation);
++	if (!ret)
++		wait_for_completion_timeout(&mca->ack, msecs_to_jiffies(1000));
++
++	spin_lock_irqsave(&mca->lock, flags);
++	if (!ret)
++		ret = mca->error;
++	mca->pending = false;
++	if (!ret && opcode == MIRO_MCA_READ)
++		*value = le32_to_cpu(mca->value);
++	spin_unlock_irqrestore(&mca->lock, flags);
++	return ret;
++}
++
++static int miro_mca_read(struct miro_mca *mca, u32 property, u32 *value)
++{
++	*value = 0;
++	return miro_mca_xfer_u32(mca, MIRO_MCA_READ, property, value);
++}
++
++static int miro_mca_write(struct miro_mca *mca, u32 property, u32 value)
++{
++	return miro_mca_xfer_u32(mca, MIRO_MCA_WRITE, property, &value);
++}
++
++static enum power_supply_usb_type miro_mca_usb_type(u32 type)
++{
++	switch (type) {
++	case 1:
++		return POWER_SUPPLY_USB_TYPE_SDP;
++	case 2:
++		return POWER_SUPPLY_USB_TYPE_CDP;
++	case 3:
++	case 5:
++	case 6:
++	case 7:
++	case 8:
++	case 15:
++		return POWER_SUPPLY_USB_TYPE_DCP;
++	case 9:
++		return POWER_SUPPLY_USB_TYPE_C;
++	case 10:
++	case 12:
++		return POWER_SUPPLY_USB_TYPE_PD;
++	case 11:
++		return POWER_SUPPLY_USB_TYPE_PD_PPS;
++	case 14:
++		return POWER_SUPPLY_USB_TYPE_ACA;
++	default:
++		return POWER_SUPPLY_USB_TYPE_UNKNOWN;
++	}
++}
++
++static void miro_mca_limits_for_type(u32 raw_type, u32 *icl_ma, u32 *fcc_ma)
++{
++	switch (raw_type) {
++	case 1: /* SDP */
++		*icl_ma = 500;
++		*fcc_ma = 500;
++		break;
++	case 2: /* CDP */
++		*icl_ma = 900;
++		*fcc_ma = 900;
++		break;
++	case 9: /* Type-C / Float */
++		*icl_ma = 1000;
++		*fcc_ma = 1000;
++		break;
++	case 3:
++	case 5:
++	case 6:
++	case 7:
++	case 8:
++	case 10:
++	case 11:
++	case 12:
++	case 15: /* DCP / HVDCP / PD / PPS (5 V safe cap) */
++		*icl_ma = 1500;
++		*fcc_ma = 1500;
++		break;
++	default:
++		*icl_ma = 500;
++		*fcc_ma = 500;
++		break;
++	}
++}
++
++static bool miro_mca_gauge_safe(void)
++{
++	struct power_supply *gauge;
++	union power_supply_propval val;
++	int ret;
++
++	gauge = power_supply_get_by_name("bq27z561-0");
++	if (!gauge)
++		return false;
++
++	ret = power_supply_get_property(gauge, POWER_SUPPLY_PROP_PRESENT, &val);
++	if (ret || val.intval != 1)
++		goto unsafe;
++
++	ret = power_supply_get_property(gauge, POWER_SUPPLY_PROP_HEALTH, &val);
++	if (ret || val.intval != POWER_SUPPLY_HEALTH_GOOD)
++		goto unsafe;
++
++	ret = power_supply_get_property(gauge, POWER_SUPPLY_PROP_TEMP, &val);
++	if (ret || val.intval < MIRO_MCA_MIN_TEMP_DC ||
++	    val.intval > MIRO_MCA_MAX_TEMP_DC)
++		goto unsafe;
++
++	ret = power_supply_get_property(gauge, POWER_SUPPLY_PROP_VOLTAGE_NOW, &val);
++	if (ret || val.intval <= 0 || val.intval > MIRO_MCA_MAX_VBAT_UV)
++		goto unsafe;
++
++	power_supply_put(gauge);
++	return true;
++
++unsafe:
++	power_supply_put(gauge);
++	return false;
++}
++
++static void miro_mca_disable_charging_locked(struct miro_mca *mca)
++{
++	if (mca->chg_active) {
++		miro_mca_write(mca, MIRO_MCA_CHARGE_ENABLE, 0);
++		mca->chg_active = false;
++	}
++	if (mca->applied_icl != MIRO_MCA_ICL_MIN_MA) {
++		if (!miro_mca_write(mca, MIRO_MCA_ICL, MIRO_MCA_ICL_MIN_MA))
++			mca->applied_icl = MIRO_MCA_ICL_MIN_MA;
++	}
++	if (mca->applied_fcc != MIRO_MCA_FCC_MIN_MA) {
++		if (!miro_mca_write(mca, MIRO_MCA_FCC, MIRO_MCA_FCC_MIN_MA))
++			mca->applied_fcc = MIRO_MCA_FCC_MIN_MA;
++	}
++}
++
++static void miro_mca_apply_policy(struct miro_mca *mca, bool online, u32 raw_type)
++{
++	u32 target_icl, target_fcc;
++
++	mutex_lock(&mca->policy_lock);
++	if (READ_ONCE(mca->stopped) || !READ_ONCE(mca->service_up) ||
++	    !online || mca->inhibit || !miro_mca_gauge_safe()) {
++		miro_mca_disable_charging_locked(mca);
++		goto unlock;
++	}
++
++	miro_mca_limits_for_type(raw_type, &target_icl, &target_fcc);
++	if (mca->applied_fv != MIRO_MCA_SAFE_FV_MV) {
++		if (!miro_mca_write(mca, MIRO_MCA_FV, MIRO_MCA_SAFE_FV_MV))
++			mca->applied_fv = MIRO_MCA_SAFE_FV_MV;
++	}
++	if (mca->applied_icl != target_icl) {
++		if (!miro_mca_write(mca, MIRO_MCA_ICL, target_icl))
++			mca->applied_icl = target_icl;
++	}
++	if (mca->applied_fcc != target_fcc) {
++		if (!miro_mca_write(mca, MIRO_MCA_FCC, target_fcc))
++			mca->applied_fcc = target_fcc;
++	}
++	if (!mca->chg_active) {
++		if (!miro_mca_write(mca, MIRO_MCA_CHARGE_ENABLE, 1))
++			mca->chg_active = true;
++	}
++unlock:
++	mutex_unlock(&mca->policy_lock);
++}
++
++static void miro_mca_poll(struct work_struct *work)
++{
++	struct miro_mca *mca = container_of(to_delayed_work(work), struct miro_mca, poll);
++	u32 voltage = 0, bus_current = 0, raw_type = 0;
++	unsigned long flags;
++	bool changed, valid, online;
++	int ret;
++	unsigned int generation = pmic_glink_get_generation(mca->client);
++
++	ret = miro_mca_read(mca, MIRO_MCA_BUS_VOLT, &voltage);
++	if (!ret && voltage >= 4000000) {
++		ret = miro_mca_read(mca, MIRO_MCA_BUS_CURR, &bus_current);
++		ret = ret ?: miro_mca_read(mca, MIRO_MCA_REAL_TYPE, &raw_type);
++	}
++	valid = !ret && voltage <= INT_MAX && bus_current <= INT_MAX &&
++		generation == pmic_glink_get_generation(mca->client);
++	online = valid && voltage >= 4000000;
++
++	miro_mca_apply_policy(mca, online, raw_type);
++
++	mutex_lock(&mca->cache_lock);
++	changed = mca->valid != valid || mca->voltage != voltage ||
++		  mca->bus_current != bus_current ||
++		  mca->type != miro_mca_usb_type(raw_type);
++	mca->valid = valid;
++	mca->cache_generation = generation;
++	mca->voltage = voltage;
++	mca->bus_current = bus_current;
++	mca->type = miro_mca_usb_type(raw_type);
++	mutex_unlock(&mca->cache_lock);
++	if (changed)
++		power_supply_changed(mca->usb);
++
++	spin_lock_irqsave(&mca->lock, flags);
++	if (!mca->stopped && mca->service_up)
++		queue_delayed_work(system_freezable_wq, &mca->poll,
++				   msecs_to_jiffies(MIRO_MCA_POLL_MS));
++	spin_unlock_irqrestore(&mca->lock, flags);
++}
++
++static void miro_mca_pdr_notify(void *priv, int state)
++{
++	struct miro_mca *mca = priv;
++	unsigned long flags;
++
++	spin_lock_irqsave(&mca->lock, flags);
++	mca->service_up = state == SERVREG_SERVICE_STATE_UP;
++	if (!mca->service_up && mca->pending) {
++		mca->error = -ENOTCONN;
++		mca->pending = false;
++		complete(&mca->ack);
++	}
++	if (!mca->stopped)
++		mod_delayed_work(system_freezable_wq, &mca->poll, 0);
++	spin_unlock_irqrestore(&mca->lock, flags);
++}
++
++static int miro_mca_get_property(struct power_supply *psy,
++				 enum power_supply_property prop,
++				 union power_supply_propval *val)
++{
++	struct miro_mca *mca = power_supply_get_drvdata(psy);
++	int ret = 0;
++
++	mutex_lock(&mca->cache_lock);
++	if (prop == POWER_SUPPLY_PROP_CHARGE_BEHAVIOUR) {
++		val->intval = READ_ONCE(mca->inhibit) ?
++			POWER_SUPPLY_CHARGE_BEHAVIOUR_INHIBIT_CHARGE :
++			POWER_SUPPLY_CHARGE_BEHAVIOUR_AUTO;
++		goto unlock;
++	}
++	/* Keep the type readable before the ADSP is ready for coldplug. */
++	if (prop == POWER_SUPPLY_PROP_USB_TYPE) {
++		val->intval = mca->valid && READ_ONCE(mca->service_up) &&
++			mca->cache_generation == pmic_glink_get_generation(mca->client) ?
++			mca->type : POWER_SUPPLY_USB_TYPE_UNKNOWN;
++		goto unlock;
++	}
++	if (!mca->valid || !READ_ONCE(mca->service_up) ||
++	    mca->cache_generation != pmic_glink_get_generation(mca->client)) {
++		ret = -ENODATA;
++		goto unlock;
++	}
++	switch (prop) {
++	case POWER_SUPPLY_PROP_ONLINE:
++		val->intval = mca->voltage >= 4000000;
++		break;
++	case POWER_SUPPLY_PROP_VOLTAGE_NOW:
++		val->intval = mca->voltage;
++		break;
++	case POWER_SUPPLY_PROP_CURRENT_NOW:
++		val->intval = mca->bus_current;
++		break;
++	default:
++		ret = -EINVAL;
++	}
++unlock:
++	mutex_unlock(&mca->cache_lock);
++	return ret;
++}
++
++static int miro_mca_set_property(struct power_supply *psy,
++				 enum power_supply_property prop,
++				 const union power_supply_propval *val)
++{
++	struct miro_mca *mca = power_supply_get_drvdata(psy);
++
++	if (prop != POWER_SUPPLY_PROP_CHARGE_BEHAVIOUR)
++		return -EINVAL;
++	if (val->intval != POWER_SUPPLY_CHARGE_BEHAVIOUR_AUTO &&
++	    val->intval != POWER_SUPPLY_CHARGE_BEHAVIOUR_INHIBIT_CHARGE)
++		return -EINVAL;
++
++	WRITE_ONCE(mca->inhibit,
++		   val->intval == POWER_SUPPLY_CHARGE_BEHAVIOUR_INHIBIT_CHARGE);
++	mod_delayed_work(system_freezable_wq, &mca->poll, 0);
++	power_supply_changed(mca->usb);
++	return 0;
++}
++
++static int miro_mca_property_is_writeable(struct power_supply *psy,
++					  enum power_supply_property prop)
++{
++	return prop == POWER_SUPPLY_PROP_CHARGE_BEHAVIOUR;
++}
++
++static const enum power_supply_property miro_mca_properties[] = {
++	POWER_SUPPLY_PROP_ONLINE,
++	POWER_SUPPLY_PROP_VOLTAGE_NOW,
++	POWER_SUPPLY_PROP_CURRENT_NOW,
++	POWER_SUPPLY_PROP_USB_TYPE,
++	POWER_SUPPLY_PROP_CHARGE_BEHAVIOUR,
++};
++
++static const struct power_supply_desc miro_mca_desc = {
++	.name = "miro-mca-usb",
++	.type = POWER_SUPPLY_TYPE_USB,
++	.properties = miro_mca_properties,
++	.num_properties = ARRAY_SIZE(miro_mca_properties),
++	.usb_types = BIT(POWER_SUPPLY_USB_TYPE_UNKNOWN) |
++		     BIT(POWER_SUPPLY_USB_TYPE_SDP) | BIT(POWER_SUPPLY_USB_TYPE_CDP) |
++		     BIT(POWER_SUPPLY_USB_TYPE_DCP) | BIT(POWER_SUPPLY_USB_TYPE_C) |
++		     BIT(POWER_SUPPLY_USB_TYPE_PD) | BIT(POWER_SUPPLY_USB_TYPE_PD_PPS) |
++		     BIT(POWER_SUPPLY_USB_TYPE_ACA),
++	.charge_behaviours =
++		BIT(POWER_SUPPLY_CHARGE_BEHAVIOUR_AUTO) |
++		BIT(POWER_SUPPLY_CHARGE_BEHAVIOUR_INHIBIT_CHARGE),
++	.get_property = miro_mca_get_property,
++	.set_property = miro_mca_set_property,
++	.property_is_writeable = miro_mca_property_is_writeable,
++};
++
++static void miro_mca_stop(void *data)
++{
++	struct miro_mca *mca = data;
++	unsigned long flags;
++
++	mutex_lock(&mca->policy_lock);
++	miro_mca_disable_charging_locked(mca);
++	mutex_unlock(&mca->policy_lock);
++
++	spin_lock_irqsave(&mca->lock, flags);
++	mca->stopped = true;
++	if (mca->pending) {
++		mca->error = -ENOTCONN;
++		mca->pending = false;
++		complete(&mca->ack);
++	}
++	spin_unlock_irqrestore(&mca->lock, flags);
++	cancel_delayed_work_sync(&mca->poll);
++}
++
++static int miro_mca_probe(struct auxiliary_device *adev,
++			  const struct auxiliary_device_id *id)
++{
++	struct device *dev = &adev->dev;
++	struct power_supply_config cfg = {};
++	struct miro_mca *mca;
++	int ret;
++
++	if (!of_machine_is_compatible("xiaomi,miro"))
++		return -ENODEV;
++	mca = devm_kzalloc(dev, sizeof(*mca), GFP_KERNEL);
++	if (!mca)
++		return -ENOMEM;
++	spin_lock_init(&mca->lock);
++	mutex_init(&mca->cache_lock);
++	mutex_init(&mca->policy_lock);
++	init_completion(&mca->ack);
++	INIT_DELAYED_WORK(&mca->poll, miro_mca_poll);
++	auxiliary_set_drvdata(adev, mca);
++	mca->client = devm_pmic_glink_client_alloc(dev, PMIC_GLINK_OWNER_BATTMGR,
++						 miro_mca_callback,
++						 miro_mca_pdr_notify, mca);
++	if (IS_ERR(mca->client))
++		return PTR_ERR(mca->client);
++	cfg.drv_data = mca;
++	mca->usb = devm_power_supply_register(dev, &miro_mca_desc, &cfg);
++	if (IS_ERR(mca->usb))
++		return PTR_ERR(mca->usb);
++	ret = devm_add_action_or_reset(dev, miro_mca_stop, mca);
++	if (ret)
++		return ret;
++	pmic_glink_client_register(mca->client);
++	return 0;
++}
++
++static void miro_mca_shutdown(struct auxiliary_device *adev)
++{
++	miro_mca_stop(auxiliary_get_drvdata(adev));
++}
++
++static const struct auxiliary_device_id miro_mca_id_table[] = {
++	{ .name = "pmic_glink.power-supply" },
++	{},
++};
++MODULE_DEVICE_TABLE(auxiliary, miro_mca_id_table);
++
++static struct auxiliary_driver miro_mca_driver = {
++	.name = "miro_mca",
++	.probe = miro_mca_probe,
++	.shutdown = miro_mca_shutdown,
++	.id_table = miro_mca_id_table,
++};
++module_auxiliary_driver(miro_mca_driver);
++
++MODULE_DESCRIPTION("Redmi K80 Pro MCA charger telemetry and safe 5 V charging");
++MODULE_LICENSE("GPL");

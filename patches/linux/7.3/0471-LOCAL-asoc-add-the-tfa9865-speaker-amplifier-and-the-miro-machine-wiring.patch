@@ -1,0 +1,895 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Phorus <littleyuer666@qq.com>
+Date: Sat, 28 Nov 2026 23:51:54 +0800
+Subject: [PATCH] ASoC: add the TFA9865 speaker amplifier and the miro machine
+ wiring
+
+The Redmi K80 Pro drives its speakers through a TFA9865 amplifier pair behind
+the LPASS macros. Add the codec driver and its binding, and teach the qcom
+machine driver about the miro routing so playback and capture work on the
+built-in speakers and microphones.
+---
+ .../bindings/sound/nxp,tfa9865.yaml           |  79 +++
+ sound/soc/codecs/Kconfig                      |  14 +
+ sound/soc/codecs/Makefile                     |   2 +
+ sound/soc/codecs/lpass-tx-macro.c             |  35 +-
+ sound/soc/codecs/tfa9865.c                    | 537 ++++++++++++++++++
+ sound/soc/qcom/qdsp6/audioreach.c             |  10 +-
+ sound/soc/qcom/qdsp6/q6apm-dai.c              |   9 +-
+ sound/soc/qcom/sc8280xp.c                     |  30 +
+ 8 files changed, 684 insertions(+), 32 deletions(-)
+ create mode 100644 Documentation/devicetree/bindings/sound/nxp,tfa9865.yaml
+ create mode 100644 sound/soc/codecs/tfa9865.c
+
+diff --git a/Documentation/devicetree/bindings/sound/nxp,tfa9865.yaml b/Documentation/devicetree/bindings/sound/nxp,tfa9865.yaml
+new file mode 100644
+index 000000000..93b5d2f07
+--- /dev/null
++++ b/Documentation/devicetree/bindings/sound/nxp,tfa9865.yaml
+@@ -0,0 +1,79 @@
++# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
++%YAML 1.2
++---
++$id: http://devicetree.org/schemas/sound/nxp,tfa9865.yaml#
++$schema: http://devicetree.org/meta-schemas/core.yaml#
++
++title: NXP/Goodix TFA9865 Audio Amplifier
++
++maintainers:
++  - Venkat Yadlapati <venkat.yadlapati@yahoo.com>
++
++description:
++  The TFA9865 is a mono class-D speaker amplifier with an integrated boost
++  converter and voltage/current sensing. It is controlled over I2C and
++  receives audio over I2S/TDM.
++
++allOf:
++  - $ref: dai-common.yaml#
++
++properties:
++  compatible:
++    const: nxp,tfa9865
++
++  reg:
++    maxItems: 1
++
++  interrupts:
++    maxItems: 1
++
++  reset-gpios:
++    maxItems: 1
++
++  spk-sw-gpios:
++    maxItems: 1
++    description:
++      Receiver path selector. Asserted selects the handset receiver path;
++      deasserted selects the speaker path. This is a routing selector, not
++      an amplifier enable. The driver keeps it deasserted for playback.
++
++  nxp,slot:
++    $ref: /schemas/types.yaml#/definitions/uint32
++    enum: [0, 1]
++    default: 0
++    description:
++      Initial amplifier input slot in the two-slot I2S frame. Slot 0 is
++      the left channel and slot 1 is the right channel. The input can
++      subsequently be selected through the amplifier input control.
++
++  vddd-supply:
++    description: Digital supply (1.8 V)
++
++  '#sound-dai-cells':
++    const: 0
++
++required:
++  - compatible
++  - reg
++  - '#sound-dai-cells'
++
++unevaluatedProperties: false
++
++examples:
++  - |
++    #include <dt-bindings/gpio/gpio.h>
++    #include <dt-bindings/interrupt-controller/irq.h>
++
++    i2c {
++        #address-cells = <1>;
++        #size-cells = <0>;
++
++        audio-codec@35 {
++            compatible = "nxp,tfa9865";
++            reg = <0x35>;
++            interrupts-extended = <&tlmm 201 IRQ_TYPE_EDGE_FALLING>;
++            reset-gpios = <&tlmm 183 GPIO_ACTIVE_LOW>;
++            sound-name-prefix = "Speaker";
++            #sound-dai-cells = <0>;
++        };
++    };
+diff --git a/sound/soc/codecs/Kconfig b/sound/soc/codecs/Kconfig
+index fdae38957..ff5b3a795 100644
+--- a/sound/soc/codecs/Kconfig
++++ b/sound/soc/codecs/Kconfig
+@@ -283,6 +283,7 @@ config SND_SOC_ALL_CODECS
+ 	imply SND_SOC_TAS675X
+ 	imply SND_SOC_TDA7419
+ 	imply SND_SOC_TFA9879
++	imply SND_SOC_TFA9865
+ 	imply SND_SOC_TFA989X
+ 	imply SND_SOC_TLV320ADC3XXX
+ 	imply SND_SOC_TLV320ADCX140
+@@ -2310,6 +2311,19 @@ config SND_SOC_TFA9879
+ 	tristate "NXP Semiconductors TFA9879 amplifier"
+ 	depends on I2C
+ 
++config SND_SOC_TFA9865
++	tristate "NXP/Goodix TFA9865 amplifier"
++	depends on I2C
++	select REGMAP_I2C
++	help
++	  Enable support for the NXP (now Goodix) TFA9865 mono class-D
++	  speaker amplifier with boost converter. The amplifier has no DSP;
++	  speaker protection is left to the host. B0 and internal revision
++	  0x103a65 are supported with two 32-bit I2S slots.
++
++	  To compile this driver as a module, choose M here: the module
++	  will be called snd-soc-tfa9865.
++
+ config SND_SOC_TFA989X
+ 	tristate "NXP/Goodix TFA989X (TFA1) amplifiers"
+ 	depends on I2C
+diff --git a/sound/soc/codecs/Makefile b/sound/soc/codecs/Makefile
+index 4c4951277..446d42785 100644
+--- a/sound/soc/codecs/Makefile
++++ b/sound/soc/codecs/Makefile
+@@ -333,6 +333,7 @@ snd-soc-tas2781-fmwlib-y := tas2781-fmwlib.o
+ snd-soc-tas2781-i2c-y := tas2781-i2c.o
+ snd-soc-tas2783-sdw-y := tas2783-sdw.o
+ snd-soc-tfa9879-y := tfa9879.o
++snd-soc-tfa9865-y := tfa9865.o
+ snd-soc-tfa989x-y := tfa989x.o
+ snd-soc-tlv320adc3xxx-y := tlv320adc3xxx.o
+ snd-soc-tlv320aic23-y := tlv320aic23.o
+@@ -778,6 +779,7 @@ obj-$(CONFIG_SND_SOC_TAS675X)	+= snd-soc-tas675x.o
+ obj-$(CONFIG_SND_SOC_TDA7419)	+= snd-soc-tda7419.o
+ obj-$(CONFIG_SND_SOC_TAS2770) += snd-soc-tas2770.o
+ obj-$(CONFIG_SND_SOC_TFA9879)	+= snd-soc-tfa9879.o
++obj-$(CONFIG_SND_SOC_TFA9865)	+= snd-soc-tfa9865.o
+ obj-$(CONFIG_SND_SOC_TFA989X)	+= snd-soc-tfa989x.o
+ obj-$(CONFIG_SND_SOC_TLV320ADC3XXX)	+= snd-soc-tlv320adc3xxx.o
+ obj-$(CONFIG_SND_SOC_TLV320AIC23)	+= snd-soc-tlv320aic23.o
+diff --git a/sound/soc/codecs/lpass-tx-macro.c b/sound/soc/codecs/lpass-tx-macro.c
+index a8e83eb60..d478e8a7f 100644
+--- a/sound/soc/codecs/lpass-tx-macro.c
++++ b/sound/soc/codecs/lpass-tx-macro.c
+@@ -272,7 +272,6 @@ struct tx_macro {
+ 	struct tx_mute_work tx_mute_dwork[NUM_DECIMATORS];
+ 	unsigned long active_ch_mask[TX_MACRO_MAX_DAIS];
+ 	unsigned long active_ch_cnt[TX_MACRO_MAX_DAIS];
+-	int active_decimator[TX_MACRO_MAX_DAIS];
+ 	struct regmap *regmap;
+ 	struct clk *mclk;
+ 	struct clk *npl;
+@@ -888,20 +887,15 @@ static int tx_macro_tx_mixer_put(struct snd_kcontrol *kcontrol,
+ 	u32 enable = ucontrol->value.integer.value[0];
+ 	struct tx_macro *tx = snd_soc_component_get_drvdata(component);
+ 
+-	if (enable) {
+-		if (tx->active_decimator[dai_id] == dec_id)
+-			return 0;
++	if (!!enable == test_bit(dec_id, &tx->active_ch_mask[dai_id]))
++		return 0;
+ 
++	if (enable) {
+ 		set_bit(dec_id, &tx->active_ch_mask[dai_id]);
+ 		tx->active_ch_cnt[dai_id]++;
+-		tx->active_decimator[dai_id] = dec_id;
+ 	} else {
+-		if (tx->active_decimator[dai_id] == -1)
+-			return 0;
+-
+-		tx->active_ch_cnt[dai_id]--;
+ 		clear_bit(dec_id, &tx->active_ch_mask[dai_id]);
+-		tx->active_decimator[dai_id] = -1;
++		tx->active_ch_cnt[dai_id]--;
+ 	}
+ 	snd_soc_dapm_mixer_update_power(widget->dapm, kcontrol, enable, update);
+ 
+@@ -1192,22 +1186,12 @@ static int tx_macro_digital_mute(struct snd_soc_dai *dai, int mute, int stream)
+ {
+ 	struct snd_soc_component *component = dai->component;
+ 	struct tx_macro *tx = snd_soc_component_get_drvdata(component);
+-	u8 decimator;
+-
+-	/* active decimator not set yet */
+-	if (tx->active_decimator[dai->id] == -1)
+-		return 0;
+-
+-	decimator = tx->active_decimator[dai->id];
++	unsigned int decimator;
+ 
+-	if (mute)
++	for_each_set_bit(decimator, &tx->active_ch_mask[dai->id], TX_MACRO_DEC_MAX)
+ 		snd_soc_component_write_field(component,
+ 					      CDC_TXn_TX_PATH_CTL(decimator),
+-					      CDC_TXn_PGA_MUTE_MASK, 0x1);
+-	else
+-		snd_soc_component_update_bits(component,
+-					      CDC_TXn_TX_PATH_CTL(decimator),
+-					      CDC_TXn_PGA_MUTE_MASK, 0x0);
++					      CDC_TXn_PGA_MUTE_MASK, !!mute);
+ 
+ 	return 0;
+ }
+@@ -2314,11 +2298,6 @@ static int tx_macro_probe(struct platform_device *pdev)
+ 
+ 	tx->dev = dev;
+ 
+-	/* Set active_decimator default value */
+-	tx->active_decimator[TX_MACRO_AIF1_CAP] = -1;
+-	tx->active_decimator[TX_MACRO_AIF2_CAP] = -1;
+-	tx->active_decimator[TX_MACRO_AIF3_CAP] = -1;
+-
+ 	/* set MCLK and NPL rates */
+ 	ret = clk_set_rate(tx->mclk, MCLK_FREQ);
+ 	if (ret)
+diff --git a/sound/soc/codecs/tfa9865.c b/sound/soc/codecs/tfa9865.c
+new file mode 100644
+index 000000000..e25f14f4e
+--- /dev/null
++++ b/sound/soc/codecs/tfa9865.c
+@@ -0,0 +1,537 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Driver for the NXP TFA9865 mono class-D speaker amplifier
++ *
++ * The TFA9865 has no DSP of its own, speaker protection (if any) is done by
++ * the host. Register definitions and the initialization sequence are taken
++ * from the NXP tfa98xx kernel driver:
++ * Copyright (C) 2014-2020 NXP Semiconductors, All Rights Reserved.
++ *
++ * Copyright (c) 2026 Venkat Yadlapati <venkat.yadlapati@yahoo.com>
++ */
++
++#include <linux/bitfield.h>
++#include <linux/delay.h>
++#include <linux/gpio/consumer.h>
++#include <linux/i2c.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/property.h>
++#include <linux/regmap.h>
++#include <linux/regulator/consumer.h>
++#include <sound/pcm_params.h>
++#include <sound/soc.h>
++
++#define TFA9865_SYS_CTRL0		0x00
++#define TFA9865_SYS_CTRL0_PWDN		0	/* power down */
++#define TFA9865_SYS_CTRL0_I2CR		BIT(1)	/* register reset, self clearing */
++#define TFA9865_SYS_CTRL0_AMPE		3	/* enable amplifier */
++#define TFA9865_SYS_CTRL0_DCA		4	/* enable boost converter */
++#define TFA9865_SYS_CTRL1		0x01
++#define TFA9865_SYS_CTRL1_MANSCONF	BIT(2)	/* I2C configuration done */
++#define TFA9865_SYS_CTRL2		0x02
++#define TFA9865_SYS_CTRL2_AUDFS		GENMASK(3, 0)	/* sample rate */
++#define TFA9865_REVISIONNUMBER		0x03
++#define TFA9865_REVISIONNUMBER_REV	GENMASK(7, 0)
++#define TFA9865_REVISIONNUMBER_FAM	GENMASK(15, 8)
++#define TFA9865_CLK_GATING_CTRL		0x04
++#define TFA9865_CLK_GATING_CTRL_MANAOOSC BIT(6)	/* oscillator off in power down */
++#define TFA9865_DEVICE_INFO		0x06
++#define TFA9865_DEVICE_INFO_DEVREV	GENMASK(15, 8)
++#define TFA9865_HIDE_UNHIDE_KEY		0x0f
++#define TFA9865_STATUS_FLAGS2		0x12
++#define TFA9865_STATUS_FLAGS2_MANSTATE	GENMASK(3, 0)	/* device manager state */
++#define TFA9865_TDM_CFG1		0x21
++#define TFA9865_TDM_CFG1_TDMSPKS	8	/* slot for the amplifier input */
++#define TFA9865_TDM_GAIN		0x5f
++#define TFA9865_TDM_GAIN_TDMSPKG	5	/* input attenuation */
++#define TFA9865_TDM_GAIN_TDMSPKG_MAX	31
++#define TFA9865_KEY1			0xa0
++#define TFA9865_KEY2			0xa1
++#define TFA9865_KEY1_SEED		0xfb
++
++#define TFA9865_FAMILY			0x98
++#define TFA9865_REVISION		0x66
++
++#define TFA9865_MANSTATE_POWERDOWN	0
++#define TFA9865_MANSTATE_WAIT_SRC	1
++
++struct tfa9865 {
++	struct regmap *regmap;
++	struct gpio_desc *reset_gpiod;
++	struct gpio_desc *spk_sw_gpiod;
++	/* Protects powered and unmuted */
++	struct mutex lock;
++	bool powered;
++	bool unmuted;
++};
++
++/*
++ * The amplifier is enabled only while the output path is powered and the
++ * stream is unmuted. Enabling it before the I2S clocks run makes it pop.
++ */
++static int tfa9865_update_ampe(struct tfa9865 *tfa9865)
++{
++	bool on = tfa9865->powered && tfa9865->unmuted;
++
++	return regmap_update_bits(tfa9865->regmap, TFA9865_SYS_CTRL0,
++				  BIT(TFA9865_SYS_CTRL0_AMPE),
++				  on ? BIT(TFA9865_SYS_CTRL0_AMPE) : 0);
++}
++
++static int tfa9865_ampe_event(struct snd_soc_dapm_widget *w,
++			      struct snd_kcontrol *kcontrol, int event)
++{
++	struct snd_soc_component *component = snd_soc_dapm_to_component(w->dapm);
++	struct tfa9865 *tfa9865 = snd_soc_component_get_drvdata(component);
++
++	guard(mutex)(&tfa9865->lock);
++	tfa9865->powered = SND_SOC_DAPM_EVENT_ON(event);
++
++	return tfa9865_update_ampe(tfa9865);
++}
++
++static int tfa9865_spk_sw_event(struct snd_soc_dapm_widget *w,
++			       struct snd_kcontrol *kcontrol, int event)
++{
++	struct snd_soc_component *component = snd_soc_dapm_to_component(w->dapm);
++	struct tfa9865 *tfa9865 = snd_soc_component_get_drvdata(component);
++
++	gpiod_set_value_cansleep(tfa9865->spk_sw_gpiod, 0);
++	return 0;
++}
++
++static bool tfa9865_volatile_reg(struct device *dev, unsigned int reg)
++{
++	switch (reg) {
++	case TFA9865_SYS_CTRL0:		/* I2CR clears itself */
++	case TFA9865_HIDE_UNHIDE_KEY:
++	case 0x10 ... 0x15:		/* status and interrupt flags */
++	case TFA9865_KEY1:
++	case TFA9865_KEY2:
++	case TFA9865_KEY1_SEED:
++		return true;
++	default:
++		return false;
++	}
++}
++
++static const struct regmap_config tfa9865_regmap = {
++	.reg_bits = 8,
++	.val_bits = 16,
++	.max_register = 0xff,
++
++	.volatile_reg = tfa9865_volatile_reg,
++	.cache_type = REGCACHE_MAPLE,
++};
++
++static const char * const tdmspks_text[] = { "Left", "Right" };
++static SOC_ENUM_SINGLE_DECL(tdmspks_enum, TFA9865_TDM_CFG1, TFA9865_TDM_CFG1_TDMSPKS,
++			    tdmspks_text);
++static const struct snd_kcontrol_new tdmspks_mux = SOC_DAPM_ENUM("Amp Input", tdmspks_enum);
++static const struct snd_kcontrol_new amp_switch = SOC_DAPM_SINGLE_VIRT("Switch", 1);
++
++static const struct snd_kcontrol_new tfa9865_controls[] = {
++	/* The input attenuation has no documented scale, larger is quieter */
++	SOC_SINGLE("Playback Volume", TFA9865_TDM_GAIN, TFA9865_TDM_GAIN_TDMSPKG,
++		   TFA9865_TDM_GAIN_TDMSPKG_MAX, 1),
++};
++
++static const struct snd_soc_dapm_widget tfa9865_dapm_widgets[] = {
++	SND_SOC_DAPM_OUTPUT("OUT"),
++	SND_SOC_DAPM_SUPPLY("SPK_SW", SND_SOC_NOPM, 0, 0, tfa9865_spk_sw_event,
++			    SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMD),
++	SND_SOC_DAPM_SUPPLY("POWER", TFA9865_SYS_CTRL0, TFA9865_SYS_CTRL0_PWDN, 1, NULL, 0),
++	SND_SOC_DAPM_SUPPLY("BOOST", TFA9865_SYS_CTRL0, TFA9865_SYS_CTRL0_DCA, 0, NULL, 0),
++	SND_SOC_DAPM_OUT_DRV_E("AMPE", SND_SOC_NOPM, 0, 0, NULL, 0, tfa9865_ampe_event,
++			       SND_SOC_DAPM_POST_PMU | SND_SOC_DAPM_PRE_PMD),
++	SND_SOC_DAPM_SWITCH("Amp", SND_SOC_NOPM, 0, 0, &amp_switch),
++
++	SND_SOC_DAPM_MUX("Amp Input", SND_SOC_NOPM, 0, 0, &tdmspks_mux),
++	SND_SOC_DAPM_AIF_IN("AIFINL", "HiFi Playback", 0, SND_SOC_NOPM, 0, 0),
++	SND_SOC_DAPM_AIF_IN("AIFINR", "HiFi Playback", 1, SND_SOC_NOPM, 0, 0),
++};
++
++static const struct snd_soc_dapm_route tfa9865_dapm_routes[] = {
++	{"OUT", NULL, "AMPE"},
++	{"AMPE", NULL, "POWER"},
++	{"AMPE", NULL, "SPK_SW"},
++	{"AMPE", NULL, "BOOST"},
++	{"AMPE", NULL, "Amp"},
++	{"Amp", "Switch", "Amp Input"},
++	{"Amp Input", "Left", "AIFINL"},
++	{"Amp Input", "Right", "AIFINR"},
++};
++
++static const struct snd_soc_component_driver tfa9865_component = {
++	.controls		= tfa9865_controls,
++	.num_controls		= ARRAY_SIZE(tfa9865_controls),
++	.dapm_widgets		= tfa9865_dapm_widgets,
++	.num_dapm_widgets	= ARRAY_SIZE(tfa9865_dapm_widgets),
++	.dapm_routes		= tfa9865_dapm_routes,
++	.num_dapm_routes	= ARRAY_SIZE(tfa9865_dapm_routes),
++	.use_pmdown_time	= 1,
++	.endianness		= 1,
++};
++
++static const unsigned int tfa9865_rates[] = {
++	8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000
++};
++
++static int tfa9865_find_sample_rate(unsigned int rate)
++{
++	int i;
++
++	for (i = 0; i < ARRAY_SIZE(tfa9865_rates); i++)
++		if (tfa9865_rates[i] == rate)
++			return i;
++
++	return -EINVAL;
++}
++
++static int tfa9865_hw_params(struct snd_pcm_substream *substream,
++			     struct snd_pcm_hw_params *params,
++			     struct snd_soc_dai *dai)
++{
++	struct snd_soc_component *component = dai->component;
++	int sr;
++
++	/* Only the 32-bit I2S slots configured at reset are supported */
++	if (params_physical_width(params) != 32) {
++		dev_err(component->dev, "unsupported slot width: %d\n",
++			params_physical_width(params));
++		return -EINVAL;
++	}
++
++	sr = tfa9865_find_sample_rate(params_rate(params));
++	if (sr < 0) {
++		dev_err(component->dev, "unsupported sample rate: %d\n",
++			params_rate(params));
++		return sr;
++	}
++
++	return snd_soc_component_update_bits(component, TFA9865_SYS_CTRL2,
++					     TFA9865_SYS_CTRL2_AUDFS,
++					     FIELD_PREP(TFA9865_SYS_CTRL2_AUDFS, sr));
++}
++
++static int tfa9865_mute_stream(struct snd_soc_dai *dai, int mute, int stream)
++{
++	struct tfa9865 *tfa9865 = snd_soc_component_get_drvdata(dai->component);
++
++	guard(mutex)(&tfa9865->lock);
++	tfa9865->unmuted = !mute;
++
++	return tfa9865_update_ampe(tfa9865);
++}
++
++static int tfa9865_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
++{
++	unsigned int value;
++	int ret;
++
++	if ((fmt & SND_SOC_DAIFMT_FORMAT_MASK) != SND_SOC_DAIFMT_I2S ||
++	    (fmt & SND_SOC_DAIFMT_CLOCK_PROVIDER_MASK) != SND_SOC_DAIFMT_BC_FC)
++		return -EINVAL;
++
++	switch (fmt & SND_SOC_DAIFMT_INV_MASK) {
++	case SND_SOC_DAIFMT_NB_NF:
++		value = 0;
++		break;
++	case SND_SOC_DAIFMT_IB_NF:
++		value = BIT(4);
++		break;
++	default:
++		return -EINVAL;
++	}
++
++	/* TDMCLINV selects the receive edge; TDMFSPOL selects FS polarity. */
++	ret = snd_soc_component_update_bits(dai->component, 0x20,
++					    BIT(4) | BIT(5), value);
++	return ret < 0 ? ret : 0;
++}
++
++static int tfa9865_set_tdm_slot(struct snd_soc_dai *dai, unsigned int tx_mask,
++			      unsigned int rx_mask, int slots, int slot_width)
++{
++	if (slots != 2 || slot_width != 32 || (tx_mask & ~3) || (rx_mask & ~3))
++		return -EINVAL;
++
++	return 0;
++}
++
++static const struct snd_soc_dai_ops tfa9865_dai_ops = {
++	.set_fmt = tfa9865_set_fmt,
++	.set_tdm_slot = tfa9865_set_tdm_slot,
++	.hw_params = tfa9865_hw_params,
++	.mute_stream = tfa9865_mute_stream,
++	.no_capture_mute = 1,
++};
++
++static struct snd_soc_dai_driver tfa9865_dai = {
++	.name = "tfa9865-hifi",
++	.playback = {
++		.stream_name	= "HiFi Playback",
++		.formats	= SNDRV_PCM_FMTBIT_S32_LE,
++		.rates		= SNDRV_PCM_RATE_8000_48000,
++		.rate_min	= 8000,
++		.rate_max	= 48000,
++		.channels_min	= 1,
++		.channels_max	= 2,
++	},
++	.ops = &tfa9865_dai_ops,
++};
++
++static int tfa9865_wait_manstate(struct tfa9865 *tfa9865, unsigned int state)
++{
++	unsigned int val;
++
++	return regmap_read_poll_timeout(tfa9865->regmap, TFA9865_STATUS_FLAGS2, val,
++					FIELD_GET(TFA9865_STATUS_FLAGS2_MANSTATE, val) == state,
++					1000, 50000);
++}
++
++static const struct reg_sequence tfa9865_b0_init[] = {
++	/* "generated code" version 2 for TFA9865 B0 from the NXP driver */
++	{ 0x00, 0xf241 },
++	{ 0x02, 0x0c28 },
++	{ 0x08, 0x009a },
++	{ 0x50, 0xc000 },
++	{ 0x54, 0x10e0 },
++	{ 0x5a, 0x5f5e },
++	{ 0x5b, 0x74e2 },
++	{ 0x5c, 0xb02b },
++	{ 0x5f, 0x00a0 },
++	{ 0x62, 0x06c4 },
++	{ 0x63, 0x80d4 },
++	{ 0x65, 0x0c58 },
++	{ 0x67, 0x006e },
++	{ 0x68, 0x0820 },
++	{ 0x69, 0x0119 },
++	{ 0x74, 0x6028 },
++	{ 0x75, 0x1daa },
++	{ 0x78, 0x0001 },
++	{ 0x7c, 0x10f2 },
++	{ 0xdd, 0x01b6 },
++};
++
++/* NXP tfa986x_specific(), internal revision 0x103a65. */
++static const struct reg_sequence tfa9865_103a65_init[] = {
++	{ 0x00, 0xf241 },
++	{ 0x02, 0x0628 },
++	{ 0x50, 0xc000 },
++	{ 0x5a, 0x5f4c },
++	{ 0x5b, 0x74e2 },
++	{ 0x5c, 0x302b },
++	{ 0x5f, 0x00a0 },
++	{ 0x62, 0x05c4 },
++	{ 0x63, 0x80d4 },
++	{ 0x67, 0x0066 },
++	{ 0x68, 0x0820 },
++	{ 0x74, 0x60f0 },
++	{ 0x75, 0x0e00 },
++	{ 0x78, 0x0001 },
++	{ 0x7c, 0x10f2 },
++	{ 0xcf, 0x2cd7 },
++	{ 0xd7, 0x1000 },
++	{ 0xdd, 0x0036 },
++};
++
++static int tfa9865_select_init(struct tfa9865 *tfa9865, unsigned int devrev,
++			     const struct reg_sequence **seq, size_t *count)
++{
++	unsigned int revision, otp_f0, otp_f3, otp_f4;
++	int ret;
++
++	if (((devrev >> 2) & 3) == 1 && !(devrev & 0xf0)) {
++		*seq = tfa9865_b0_init;
++		*count = ARRAY_SIZE(tfa9865_b0_init);
++		return 0;
++	}
++
++	/* Match the vendor's device-info and OTP revision decoding. */
++	revision = 0x0a66 + ((devrev & 0xf0) << 8) + ((devrev & 0x0c) << 6);
++	ret = regmap_read(tfa9865->regmap, 0xf3, &otp_f3);
++	if (ret)
++		return ret;
++	if (FIELD_GET(GENMASK(12, 11), otp_f3)) {
++		revision--;
++		ret = regmap_read(tfa9865->regmap, 0xf0, &otp_f0);
++		if (ret)
++			return ret;
++		ret = regmap_read(tfa9865->regmap, 0xf4, &otp_f4);
++		if (ret)
++			return ret;
++		if (!(otp_f0 & BIT(9)))
++			revision |= BIT(16);
++		else if (!(otp_f4 & BIT(15)))
++			revision |= BIT(20);
++		if (otp_f4 & BIT(15))
++			revision--;
++	}
++	revision += (devrev & 3) << 20;
++
++	if (revision != 0x103a65)
++		return dev_err_probe(regmap_get_device(tfa9865->regmap), -ENODEV,
++				     "unsupported internal revision %#x\n", revision);
++	*seq = tfa9865_103a65_init;
++	*count = ARRAY_SIZE(tfa9865_103a65_init);
++	return 0;
++}
++
++static int tfa9865_init(struct tfa9865 *tfa9865, unsigned int devrev)
++{
++	struct regmap *regmap = tfa9865->regmap;
++	const struct reg_sequence *seq;
++	size_t count;
++	unsigned int seed;
++	int ret;
++
++	/*
++	 * Start from the register defaults, also when the device stayed
++	 * powered (no reset GPIO, driver rebind). This clears MANSCONF, so
++	 * the device manager waits in WAIT_SRC below.
++	 */
++	ret = regmap_write(regmap, TFA9865_SYS_CTRL0, TFA9865_SYS_CTRL0_I2CR);
++	if (ret)
++		return ret;
++	usleep_range(1000, 2000);
++
++	/* The reset changed every register, forget what was read before */
++	regcache_drop_region(regmap, 0, tfa9865_regmap.max_register);
++
++	/* Leave power down to make the protected registers accessible */
++	regmap_clear_bits(regmap, TFA9865_SYS_CTRL0, BIT(TFA9865_SYS_CTRL0_PWDN));
++	regmap_clear_bits(regmap, TFA9865_CLK_GATING_CTRL, TFA9865_CLK_GATING_CTRL_MANAOOSC);
++	ret = tfa9865_wait_manstate(tfa9865, TFA9865_MANSTATE_WAIT_SRC);
++	if (ret)
++		return ret;
++
++	ret = tfa9865_select_init(tfa9865, devrev, &seq, &count);
++	if (ret)
++		return ret;
++
++	/* Unlock key 1 and key 2 */
++	regmap_write(regmap, TFA9865_HIDE_UNHIDE_KEY, 0x5a6b);
++	ret = regmap_read(regmap, TFA9865_KEY1_SEED, &seed);
++	if (ret)
++		return ret;
++	regmap_write(regmap, TFA9865_KEY1, seed ^ 0x005a);
++	regmap_write(regmap, TFA9865_KEY2, 0x005a);
++
++	ret = regmap_multi_reg_write(regmap, seq, count);
++
++	/* Lock the keys again */
++	regmap_write(regmap, TFA9865_KEY2, 0);
++	regmap_write(regmap, TFA9865_KEY1, 0);
++	regmap_write(regmap, TFA9865_HIDE_UNHIDE_KEY, 0);
++	if (ret)
++		return ret;
++
++	/* Go back to power down with the oscillator off */
++	regmap_set_bits(regmap, TFA9865_SYS_CTRL0, BIT(TFA9865_SYS_CTRL0_PWDN));
++	ret = tfa9865_wait_manstate(tfa9865, TFA9865_MANSTATE_POWERDOWN);
++	if (ret)
++		return ret;
++	regmap_set_bits(regmap, TFA9865_CLK_GATING_CTRL, TFA9865_CLK_GATING_CTRL_MANAOOSC);
++
++	/* Input attenuation used by the vendor configuration */
++	regmap_update_bits(regmap, TFA9865_TDM_GAIN,
++			   TFA9865_TDM_GAIN_TDMSPKG_MAX << TFA9865_TDM_GAIN_TDMSPKG,
++			   5 << TFA9865_TDM_GAIN_TDMSPKG);
++
++	/* Configuration done, let the device manager start on power up */
++	return regmap_set_bits(regmap, TFA9865_SYS_CTRL1, TFA9865_SYS_CTRL1_MANSCONF);
++}
++
++static int tfa9865_i2c_probe(struct i2c_client *i2c)
++{
++	struct device *dev = &i2c->dev;
++	struct tfa9865 *tfa9865;
++	unsigned int val, devrev;
++	u32 slot;
++	int ret;
++
++	tfa9865 = devm_kzalloc(dev, sizeof(*tfa9865), GFP_KERNEL);
++	if (!tfa9865)
++		return -ENOMEM;
++
++	i2c_set_clientdata(i2c, tfa9865);
++
++	ret = devm_mutex_init(dev, &tfa9865->lock);
++	if (ret)
++		return ret;
++
++	ret = devm_regulator_get_enable_optional(dev, "vddd");
++	if (ret && ret != -ENODEV)
++		return dev_err_probe(dev, ret, "failed to enable vddd supply\n");
++
++	tfa9865->reset_gpiod = devm_gpiod_get_optional(dev, "reset", GPIOD_OUT_HIGH);
++	if (IS_ERR(tfa9865->reset_gpiod))
++		return dev_err_probe(dev, PTR_ERR(tfa9865->reset_gpiod),
++				     "failed to get reset gpio\n");
++	if (tfa9865->reset_gpiod) {
++		usleep_range(1000, 2000);
++		gpiod_set_value_cansleep(tfa9865->reset_gpiod, 0);
++		usleep_range(1000, 2000);
++	}
++
++	tfa9865->spk_sw_gpiod = devm_gpiod_get_optional(dev, "spk-sw", GPIOD_OUT_LOW);
++	if (IS_ERR(tfa9865->spk_sw_gpiod))
++		return dev_err_probe(dev, PTR_ERR(tfa9865->spk_sw_gpiod),
++				     "failed to get speaker switch gpio\n");
++
++	tfa9865->regmap = devm_regmap_init_i2c(i2c, &tfa9865_regmap);
++	if (IS_ERR(tfa9865->regmap))
++		return PTR_ERR(tfa9865->regmap);
++
++	ret = regmap_read(tfa9865->regmap, TFA9865_REVISIONNUMBER, &val);
++	if (ret)
++		return dev_err_probe(dev, ret, "failed to read revision number\n");
++
++	if (FIELD_GET(TFA9865_REVISIONNUMBER_FAM, val) != TFA9865_FAMILY ||
++	    FIELD_GET(TFA9865_REVISIONNUMBER_REV, val) != TFA9865_REVISION)
++		return dev_err_probe(dev, -ENODEV, "unknown revision number %#x\n", val);
++
++	ret = regmap_read(tfa9865->regmap, TFA9865_DEVICE_INFO, &val);
++	if (ret)
++		return ret;
++
++	devrev = FIELD_GET(TFA9865_DEVICE_INFO_DEVREV, val);
++	ret = tfa9865_init(tfa9865, devrev);
++	if (ret)
++		return dev_err_probe(dev, ret, "failed to initialize\n");
++
++	if (device_property_present(dev, "nxp,slot")) {
++		ret = device_property_read_u32(dev, "nxp,slot", &slot);
++		if (ret)
++			return ret;
++		if (slot > 1)
++			return dev_err_probe(dev, -EINVAL, "invalid input slot %u\n", slot);
++		ret = regmap_update_bits(tfa9865->regmap, TFA9865_TDM_CFG1,
++					BIT(TFA9865_TDM_CFG1_TDMSPKS),
++					slot << TFA9865_TDM_CFG1_TDMSPKS);
++		if (ret)
++			return ret;
++	}
++
++	return devm_snd_soc_register_component(dev, &tfa9865_component, &tfa9865_dai, 1);
++}
++
++static const struct of_device_id tfa9865_of_match[] = {
++	{ .compatible = "nxp,tfa9865" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, tfa9865_of_match);
++
++static struct i2c_driver tfa9865_i2c_driver = {
++	.driver = {
++		.name = "tfa9865",
++		.of_match_table = tfa9865_of_match,
++	},
++	.probe = tfa9865_i2c_probe,
++};
++module_i2c_driver(tfa9865_i2c_driver);
++
++MODULE_DESCRIPTION("ASoC NXP TFA9865 speaker amplifier driver");
++MODULE_LICENSE("GPL");
+diff --git a/sound/soc/qcom/qdsp6/audioreach.c b/sound/soc/qcom/qdsp6/audioreach.c
+index bdf6c8642..aeb393c41 100644
+--- a/sound/soc/qcom/qdsp6/audioreach.c
++++ b/sound/soc/qcom/qdsp6/audioreach.c
+@@ -1350,7 +1350,12 @@ static int audioreach_pcm_set_media_format(struct q6apm_graph *graph,
+ 	media_cfg->interleaved = module->interleave_type;
+ 	media_cfg->num_channels = mcfg->num_channels;
+ 	media_cfg->q_factor = mcfg->bit_width - 1;
+-	media_cfg->bits_per_sample = mcfg->bit_width;
++	/*
++	 * bit_width is the number of valid bits in a sample, bits_per_sample
++	 * the size of the container it is stored in. S24_LE keeps 24 valid
++	 * bits in a 32-bit container, so it is 24/32, not packed 24/24.
++	 */
++	media_cfg->bits_per_sample = mcfg->bit_width == 24 ? 32 : mcfg->bit_width;
+ 	/* Convert the physical mapping to a logical mapping of the channels */
+ 	for (i = 0, j = 0; i < AR_PCM_MAX_NUM_CHANNEL && j < mcfg->num_channels; i++) {
+ 		if (!mcfg->channel_map[i])
+@@ -1442,7 +1447,8 @@ static int audioreach_shmem_set_media_format(struct q6apm_graph *graph,
+ 		cfg->sample_rate = mcfg->sample_rate;
+ 		cfg->bit_width = mcfg->bit_width;
+ 		cfg->alignment = PCM_LSB_ALIGNED;
+-		cfg->bits_per_sample = mcfg->bit_width;
++		/* S24_LE: 24 valid bits in a 32-bit container, see above */
++		cfg->bits_per_sample = mcfg->bit_width == 24 ? 32 : mcfg->bit_width;
+ 		cfg->q_factor = mcfg->bit_width - 1;
+ 		cfg->endianness = PCM_LITTLE_ENDIAN;
+ 		cfg->num_channels = mcfg->num_channels;
+diff --git a/sound/soc/qcom/qdsp6/q6apm-dai.c b/sound/soc/qcom/qdsp6/q6apm-dai.c
+index 8a1c171b9..97f0e0e3e 100644
+--- a/sound/soc/qcom/qdsp6/q6apm-dai.c
++++ b/sound/soc/qcom/qdsp6/q6apm-dai.c
+@@ -93,7 +93,8 @@ static const struct snd_pcm_hardware q6apm_dai_hardware_capture = {
+ 				 SNDRV_PCM_INFO_PAUSE | SNDRV_PCM_INFO_RESUME |
+ 				 SNDRV_PCM_INFO_NO_REWINDS | SNDRV_PCM_INFO_SYNC_APPLPTR |
+ 				 SNDRV_PCM_INFO_BATCH),
+-	.formats =              (SNDRV_PCM_FMTBIT_S16_LE | SNDRV_PCM_FMTBIT_S24_LE),
++	.formats =              (SNDRV_PCM_FMTBIT_S16_LE | SNDRV_PCM_FMTBIT_S24_LE |
++				 SNDRV_PCM_FMTBIT_S32_LE),
+ 	.rates =                SNDRV_PCM_RATE_8000_48000,
+ 	.rate_min =             8000,
+ 	.rate_max =             48000,
+@@ -113,7 +114,8 @@ static const struct snd_pcm_hardware q6apm_dai_hardware_playback = {
+ 				 SNDRV_PCM_INFO_PAUSE | SNDRV_PCM_INFO_RESUME |
+ 				 SNDRV_PCM_INFO_NO_REWINDS | SNDRV_PCM_INFO_SYNC_APPLPTR |
+ 				 SNDRV_PCM_INFO_BATCH),
+-	.formats =              (SNDRV_PCM_FMTBIT_S16_LE | SNDRV_PCM_FMTBIT_S24_LE),
++	.formats =              (SNDRV_PCM_FMTBIT_S16_LE | SNDRV_PCM_FMTBIT_S24_LE |
++				 SNDRV_PCM_FMTBIT_S32_LE),
+ 	.rates =                SNDRV_PCM_RATE_8000_192000,
+ 	.rate_min =             8000,
+ 	.rate_max =             192000,
+@@ -527,6 +529,9 @@ static int q6apm_dai_hw_params(struct snd_soc_component *component,
+ 	case SNDRV_PCM_FORMAT_S24_LE:
+ 		prtd->bits_per_sample = 24;
+ 		break;
++	case SNDRV_PCM_FORMAT_S32_LE:
++		prtd->bits_per_sample = 32;
++		break;
+ 	default:
+ 		return -EINVAL;
+ 	}
+diff --git a/sound/soc/qcom/sc8280xp.c b/sound/soc/qcom/sc8280xp.c
+index 7acc303d4..1c3d69770 100644
+--- a/sound/soc/qcom/sc8280xp.c
++++ b/sound/soc/qcom/sc8280xp.c
+@@ -39,6 +39,21 @@ static struct snd_soc_dapm_widget sc8280xp_dapm_widgets[] = {
+ 	SND_SOC_DAPM_SPK("DP7 Jack", NULL),
+ };
+ 
++static struct snd_soc_dapm_widget xiaomi_miro_dapm_widgets[] = {
++	SND_SOC_DAPM_HP("Headphone Jack", NULL),
++	SND_SOC_DAPM_MIC("Mic Jack", NULL),
++	SND_SOC_DAPM_SPK("DP0 Jack", NULL),
++	SND_SOC_DAPM_SPK("DP1 Jack", NULL),
++	SND_SOC_DAPM_SPK("DP2 Jack", NULL),
++	SND_SOC_DAPM_SPK("DP3 Jack", NULL),
++	SND_SOC_DAPM_SPK("DP4 Jack", NULL),
++	SND_SOC_DAPM_SPK("DP5 Jack", NULL),
++	SND_SOC_DAPM_SPK("DP6 Jack", NULL),
++	SND_SOC_DAPM_SPK("DP7 Jack", NULL),
++	SND_SOC_DAPM_SPK("Speaker Left", NULL),
++	SND_SOC_DAPM_SPK("Speaker Right", NULL),
++};
++
+ static const struct snd_kcontrol_new max98090_controls[] = {
+ 	SOC_DAPM_PIN_SWITCH("Headset Mic12"),
+ 	SOC_DAPM_PIN_SWITCH("Headphone"),
+@@ -604,6 +619,20 @@ static const struct qcom_snd_soc_common sm8750_priv_data = {
+ 	.wcd_jack = true,
+ };
+ 
++static const struct qcom_snd_soc_common xiaomi_miro_priv_data = {
++	.driver_name = "sm8750",
++	.dapm_widgets = xiaomi_miro_dapm_widgets,
++	.num_dapm_widgets = ARRAY_SIZE(xiaomi_miro_dapm_widgets),
++	.wcd_jack = true,
++	.mi2s_bclk_enable = true,
++	.codec_sysclk_set = true,
++	.codec_dai_fmt = SND_SOC_DAIFMT_BC_FC |
++			 SND_SOC_DAIFMT_IB_NF |
++			 SND_SOC_DAIFMT_I2S,
++	.tdm_channels = 2,
++	.tdm_format = SNDRV_PCM_FORMAT_S32_LE,
++};
++
+ static const struct qcom_snd_soc_common xiaomi_piano_priv_data = {
+ 	.driver_name = "sm8750",
+ 	.dapm_widgets = sc8280xp_dapm_widgets,
+@@ -637,6 +666,7 @@ static const struct of_device_id snd_sc8280xp_dt_match[] = {
+ 	{ .compatible = "qcom,sm8550-sndcard", .data = &sm8550_priv_data },
+ 	{ .compatible = "qcom,sm8650-sndcard", .data = &sm8650_priv_data },
+ 	{ .compatible = "qcom,sm8750-sndcard", .data = &sm8750_priv_data },
++	{ .compatible = "xiaomi,miro-sndcard", .data = &xiaomi_miro_priv_data },
+ 	{ .compatible = "xiaomi,piano-sndcard", .data = &xiaomi_piano_priv_data },
+ 	{}
+ };

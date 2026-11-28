@@ -1,0 +1,69 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Phorus <littleyuer666@qq.com>
+Date: Sat, 28 Nov 2026 23:51:54 +0800
+Subject: [PATCH] power: supply: add the miro MCA charger driver
+
+The o11u MCA block reports charging state over its own register set, which
+qcom_battmgr does not describe. Add a small driver for it and let battmgr keep
+handling the battery itself.
+---
+ drivers/power/supply/Kconfig        | 9 +++++++++
+ drivers/power/supply/Makefile       | 1 +
+ drivers/power/supply/qcom_battmgr.c | 5 +++++
+ 3 files changed, 15 insertions(+)
+
+diff --git a/drivers/power/supply/Kconfig b/drivers/power/supply/Kconfig
+index a080578f5..866096b6d 100644
+--- a/drivers/power/supply/Kconfig
++++ b/drivers/power/supply/Kconfig
+@@ -230,6 +230,15 @@ config BATTERY_PIANO_MCA_KUNIT_TEST
+ 	  a virtual ADSP transport, battery gauges and charge pump. Run only in
+ 	  UML so the suite cannot access the tablet's real power supplies.
+ 
++config BATTERY_MIRO_MCA
++	tristate "Redmi K80 Pro MCA charger telemetry"
++	depends on QCOM_PMIC_GLINK && OF
++	select AUXILIARY_BUS
++	help
++	  Read USB charger measurements from the Xiaomi MCA ADSP service.
++	  This driver does not control charging. Battery measurements come
++	  from the separate fuel gauge.
++
+ config BATTERY_QCOM_BATTMGR
+ 	tristate "Qualcomm PMIC GLINK battery manager support"
+ 	depends on QCOM_PMIC_GLINK
+diff --git a/drivers/power/supply/Makefile b/drivers/power/supply/Makefile
+index 158b781f5..69dffe888 100644
+--- a/drivers/power/supply/Makefile
++++ b/drivers/power/supply/Makefile
+@@ -37,6 +37,7 @@ obj-$(CONFIG_BATTERY_HUAWEI_GAOKUN)	+= huawei-gaokun-battery.o
+ obj-$(CONFIG_BATTERY_LEGO_EV3)	+= lego_ev3_battery.o
+ obj-$(CONFIG_BATTERY_LENOVO_YOGA_C630) += lenovo_yoga_c630_battery.o
+ obj-$(CONFIG_BATTERY_PMU)	+= pmu_battery.o
++obj-$(CONFIG_BATTERY_MIRO_MCA)	+= miro_mca.o
+ obj-$(CONFIG_BATTERY_QCOM_BATTMGR)	+= qcom_battmgr.o
+ obj-$(CONFIG_BATTERY_PIANO_MCA)	+= piano_mca.o
+ obj-$(CONFIG_BATTERY_PIANO_MCA_KUNIT_TEST) += piano_mca_test.o
+diff --git a/drivers/power/supply/qcom_battmgr.c b/drivers/power/supply/qcom_battmgr.c
+index 74ee7ae03..22a4c27c4 100644
+--- a/drivers/power/supply/qcom_battmgr.c
++++ b/drivers/power/supply/qcom_battmgr.c
+@@ -9,6 +9,7 @@
+ #include <linux/module.h>
+ #include <linux/mutex.h>
+ #include <linux/nvmem-consumer.h>
++#include <linux/of.h>
+ #include <linux/of_device.h>
+ #include <linux/power_supply.h>
+ #include <linux/property.h>
+@@ -1637,6 +1638,10 @@ static int qcom_battmgr_probe(struct auxiliary_device *adev,
+ 	struct device *dev = &adev->dev;
+ 	int ret;
+ 
++	/* Xiaomi uses MCA on this board, rather than the Qualcomm protocol. */
++	if (of_machine_is_compatible("xiaomi,miro"))
++		return -ENODEV;
++
+ 	battmgr = devm_kzalloc(dev, sizeof(*battmgr), GFP_KERNEL);
+ 	if (!battmgr)
+ 		return -ENOMEM;

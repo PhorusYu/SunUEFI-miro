@@ -1,0 +1,148 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Phorus <littleyuer666@qq.com>
+Date: Sat, 28 Nov 2026 23:51:54 +0800
+Subject: [PATCH] drm/msm: expose GPU busy percentage and temperature
+
+The devfreq sampling already reads the RBBM busy counters; keep the last
+sample and surface the ratio as gpu_busy_percent. Temperature comes from the
+hotter of the gpuss0..7 thermal zones. Both are strict sysfs attributes on the
+GPU platform device, because debugfs is root-only and desktop shells do run as
+an unprivileged user.
+---
+ drivers/gpu/drm/msm/msm_gpu.h         |  4 ++
+ drivers/gpu/drm/msm/msm_gpu_devfreq.c | 86 +++++++++++++++++++++++++++
+ 2 files changed, 90 insertions(+)
+
+diff --git a/drivers/gpu/drm/msm/msm_gpu.h b/drivers/gpu/drm/msm/msm_gpu.h
+index d27d54bdb..147a723fe 100644
+--- a/drivers/gpu/drm/msm/msm_gpu.h
++++ b/drivers/gpu/drm/msm/msm_gpu.h
+@@ -152,6 +152,10 @@ struct msm_gpu_devfreq {
+ 	ktime_t time;
+ 	/** @idle_time: Time of last transition to idle.  */
+ 	ktime_t idle_time;
++	/** @stat_time: Time of the last gpu_busy_percent read; 0 until the first read. */
++	ktime_t stat_time;
++	/** @stat_cycles: gpu_busy() counter value at @stat_time. */
++	u64 stat_cycles;
+ 	/**
+ 	 * @idle_work:
+ 	 * Used to delay clamping to idle freq on active->idle transition.
+diff --git a/drivers/gpu/drm/msm/msm_gpu_devfreq.c b/drivers/gpu/drm/msm/msm_gpu_devfreq.c
+index 2e1d5c343..90253f6c2 100644
+--- a/drivers/gpu/drm/msm/msm_gpu_devfreq.c
++++ b/drivers/gpu/drm/msm/msm_gpu_devfreq.c
+@@ -11,6 +11,7 @@
+ #include <linux/devfreq_cooling.h>
+ #include <linux/math64.h>
+ #include <linux/units.h>
++#include <linux/thermal.h>
+ 
+ /*
+  * Power Management:
+@@ -136,6 +137,86 @@ static bool has_devfreq(struct msm_gpu *gpu)
+ 	return !!df->devfreq;
+ }
+ 
++/*
++ * Desktop UI observability.  msm samples the RBBM busy counter only for
++ * devfreq, so nothing in sysfs tells userspace how loaded the GPU is or how
++ * hot it runs.  These two read-only attributes cover that without a polling
++ * thread of our own: the percentage is computed over the interval between two
++ * reads, and the temperature is the hottest GPU zone.  Both are cheap enough
++ * for a once-a-second poll from the desktop.
++ */
++static ssize_t gpu_busy_percent_show(struct device *dev,
++				     struct device_attribute *attr, char *buf)
++{
++	struct msm_gpu *gpu = dev_to_gpu(dev);
++	struct msm_gpu_devfreq *df = &gpu->devfreq;
++	unsigned long sample_rate = 0;
++	ktime_t now = ktime_get();
++	u64 cycles, busy_us, delta_us;
++	unsigned int percent = 0;
++
++	if (!has_devfreq(gpu) || !gpu->funcs->gpu_busy)
++		return sysfs_emit(buf, "0\n");
++
++	mutex_lock(&df->lock);
++	if (df->suspended) {
++		mutex_unlock(&df->lock);
++		return sysfs_emit(buf, "0\n");
++	}
++
++	cycles = gpu->funcs->gpu_busy(gpu, &sample_rate);
++	delta_us = df->stat_time ? ktime_us_delta(now, df->stat_time) : 0;
++	if (!sample_rate || !delta_us) {
++		/* First read, or a clock we cannot convert: seed the baseline only. */
++		df->stat_time = now;
++		df->stat_cycles = cycles;
++		mutex_unlock(&df->lock);
++		return sysfs_emit(buf, "0\n");
++	}
++
++	busy_us = div64_u64((cycles - df->stat_cycles) * USEC_PER_SEC, sample_rate);
++	df->stat_time = now;
++	df->stat_cycles = cycles;
++	mutex_unlock(&df->lock);
++
++	percent = min_t(u64, div64_u64(busy_us * 100, delta_us), 100);
++
++	return sysfs_emit(buf, "%u\n", percent);
++}
++
++static ssize_t gpu_temp_show(struct device *dev,
++			     struct device_attribute *attr, char *buf)
++{
++	static const char *const zones[] = {
++		"gpuss0-thermal", "gpuss1-thermal", "gpuss2-thermal",
++		"gpuss3-thermal", "gpuss4-thermal", "gpuss5-thermal",
++		"gpuss6-thermal", "gpuss7-thermal",
++	};
++	int i, temp, hottest = 0;
++	bool found = false;
++
++	for (i = 0; i < ARRAY_SIZE(zones); i++) {
++		struct thermal_zone_device *tz;
++
++		tz = thermal_zone_get_zone_by_name(zones[i]);
++		if (IS_ERR(tz))
++			continue;
++		if (thermal_zone_get_temp(tz, &temp))
++			continue;
++		if (!found || temp > hottest)
++			hottest = temp;
++		found = true;
++	}
++
++	if (!found)
++		return -ENODATA;
++
++	return sysfs_emit(buf, "%d\n", hottest);
++}
++
++static DEVICE_ATTR_RO(gpu_busy_percent);
++static DEVICE_ATTR_RO(gpu_temp);
++
+ void msm_devfreq_init(struct msm_gpu *gpu)
+ {
+ 	struct msm_gpu_devfreq *df = &gpu->devfreq;
+@@ -200,6 +281,9 @@ void msm_devfreq_init(struct msm_gpu *gpu)
+ 			      CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+ 	msm_hrtimer_work_init(&df->idle_work, gpu->worker, msm_devfreq_idle_work,
+ 			      CLOCK_MONOTONIC, HRTIMER_MODE_REL);
++
++	device_create_file(&gpu->pdev->dev, &dev_attr_gpu_busy_percent);
++	device_create_file(&gpu->pdev->dev, &dev_attr_gpu_temp);
+ }
+ 
+ static void cancel_idle_work(struct msm_gpu_devfreq *df)
+@@ -221,6 +305,8 @@ void msm_devfreq_cleanup(struct msm_gpu *gpu)
+ 	if (!has_devfreq(gpu))
+ 		return;
+ 
++	device_remove_file(&gpu->pdev->dev, &dev_attr_gpu_busy_percent);
++	device_remove_file(&gpu->pdev->dev, &dev_attr_gpu_temp);
+ 	devfreq_cooling_unregister(gpu->cooling);
+ 	dev_pm_qos_remove_request(&df->boost_freq);
+ }
