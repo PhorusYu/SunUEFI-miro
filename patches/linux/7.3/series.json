@@ -3951,6 +3951,18 @@
       "original_commit": "0eea2c8d28de6beb5270a588c51df659fb70f9eb",
       "original_parent": "1d37a357e0420e6fc88d95541daf7784c663833f",
       "tree": "e8ee355dfc63c7d5534db44198de60c2d3b9681f"
+    },
+    {
+      "file": "0476-LOCAL-arm64-dts-qcom-sm8750-ufs-mcq.patch",
+      "sha256": "5a7dce01bd61d09b5ab6fb7f5f275b255ec122d8212acaef77d7c7de253ca12f",
+      "upstream": {
+        "status": "downstream",
+        "url": "https://github.com/blu-sharky/linux-piano",
+        "drop_when": "The selected kernel describes the SM8750 UFS multi-circular-queue register window in sm8750.dtsi."
+      },
+      "original_commit": "59bb76b7e475cc802d56679ed5a83de114900afe",
+      "original_parent": "7963ffe63bf1e6d5865f3f2b757d977523e7cdd4",
+      "tree": "1ce561e032a1c3fe096c989450f4f8627ac545b8"
     }
   ],
   "provenance": {

@@ -1,0 +1,61 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Phorus <littleyuer666@qq.com>
+Date: Sun, 29 Nov 2026 03:10:18 +0800
+Subject: [PATCH] arm64: dts: qcom: sm8750: make the UFS multi-circular-queue
+ usable
+
+The controller was running one command queue with a single completion
+interrupt: without the second register window ufs-qcom logged
+
+  MCQ resource not found in device tree
+  MCQ mode is disabled, err=-19
+
+and even after adding the window it fell back to one interrupt for all queues:
+
+  Platform MSI not supported or failed, continuing without ESI
+
+The stock tree describes the queue registers as mcq_sqd at 0x1da5000 and
+mcq_vs at 0x1da4000, both inside the 0x1da0000 + 0x7000 window, and points the
+host at the ITS at 0x16040000 with doorbell base 0x60.
+
+With both in place the host reports nine queues, eight ESI interrupts each
+bound to its own CPU, and 256 MiB of direct reads go from 1.3 GB/s to 2.2 GB/s.
+---
+ arch/arm64/boot/dts/qcom/sm8750.dtsi | 17 ++++++++++++++++-
+ 1 file changed, 16 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm8750.dtsi b/arch/arm64/boot/dts/qcom/sm8750.dtsi
+index 29f0e5ba1..0b91c0d21 100644
+--- a/arch/arm64/boot/dts/qcom/sm8750.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm8750.dtsi
+@@ -6647,7 +6647,14 @@ ufs_mem_phy: phy@1d80000 {
+ 
+ 		ufs_mem_hc: ufs@1d84000 {
+ 			compatible = "qcom,sm8750-ufshc", "qcom,ufshc", "jedec,ufs-2.0";
+-			reg = <0x0 0x01d84000 0x0 0x3000>;
++			/*
++			 * The second window holds the multi-circular-queue registers:
++			 * the stock tree places mcq_sqd at 0x1da5000 and mcq_vs at
++			 * 0x1da4000, both inside this 0x7000 range.
++			 */
++			reg = <0x0 0x01d84000 0x0 0x3000>,
++			      <0x0 0x01da0000 0x0 0x7000>;
++			reg-names = "std", "mcq";
+ 
+ 			interrupts = <GIC_SPI 265 IRQ_TYPE_LEVEL_HIGH>;
+ 
+@@ -6686,6 +6693,14 @@ &mc_virt SLAVE_EBI1 QCOM_ICC_TAG_ALWAYS>,
+ 			iommus = <&apps_smmu 0x60 0>;
+ 			dma-coherent;
+ 
++			/*
++			 * Without an MSI parent the controller keeps one completion
++			 * interrupt for every queue. The stock tree points at the ITS at
++			 * 0x16040000 with doorbell base 0x60, the same form eliza.dtsi
++			 * uses for its UFS host.
++			 */
++			msi-parent = <&gic_its 0x60>;
++
+ 			lanes-per-direction = <2>;
+ 
+ 			phys = <&ufs_mem_phy>;
