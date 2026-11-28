@@ -3942,7 +3942,7 @@
     },
     {
       "file": "0475-LOCAL-arm64-dts-qcom-sm8750-piano-pmd802x.patch",
-      "sha256": "607b06938b12f12b3af3f1c68be8db3b714fdd30f818658674fb2a5424eb2adb",
+      "sha256": "ddc7b0cb1f7fc586add43e98846b8933119026f2d3300edfd925f5c4a7ff44b9",
       "upstream": {
         "status": "downstream",
         "url": "https://github.com/blu-sharky/linux-piano",

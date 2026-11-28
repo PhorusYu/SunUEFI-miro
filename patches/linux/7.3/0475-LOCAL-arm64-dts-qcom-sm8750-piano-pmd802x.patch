@@ -2,21 +2,23 @@ From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Phorus <littleyuer666@qq.com>
 Date: Sun, 29 Nov 2026 03:01:00 +0800
 Subject: [PATCH] arm64: dts: qcom: sm8750-xiaomi-piano: the sid 4 PMIC is a
- pmd802x
+ bare pmd802x
 
 The board includes the shared pmd8028.dtsi, but the part fitted answers to
-pmd802x and has no type register to prove it. Override the compatible and the
-GPIO compatible so the driver can identify it by name, as the vendor device
-tree does.
+pmd802x: it has no type register to identify itself with, and of the blocks
+that file describes only the device node itself responds. Reads of the pin
+block at 0x8800 and the temperature alarm at 0xa00 both come back as failed
+transactions, so the two children and the thermal zone that hung off the alarm
+are dropped and the device is left as a named node the driver can bind to.
 ---
- arch/arm64/boot/dts/qcom/sm8750-xiaomi-piano.dts | 14 ++++++++++++++
- 1 file changed, 14 insertions(+)
+ .../boot/dts/qcom/sm8750-xiaomi-piano.dts     | 27 +++++++++++++++++++
+ 1 file changed, 27 insertions(+)
 
 diff --git a/arch/arm64/boot/dts/qcom/sm8750-xiaomi-piano.dts b/arch/arm64/boot/dts/qcom/sm8750-xiaomi-piano.dts
-index 9312b3e3c..e77de6bc4 100644
+index 9312b3e3c..b05a6d83e 100644
 --- a/arch/arm64/boot/dts/qcom/sm8750-xiaomi-piano.dts
 +++ b/arch/arm64/boot/dts/qcom/sm8750-xiaomi-piano.dts
-@@ -1431,3 +1431,17 @@ &usb_hsphy {
+@@ -1431,3 +1431,30 @@ &usb_hsphy {
  
  	status = "okay";
  };
@@ -30,7 +32,20 @@ index 9312b3e3c..e77de6bc4 100644
 +&pmd8028 {
 +	compatible = "qcom,pmd802x", "qcom,spmi-pmic";
 +
-+	/* The pin block answers reads of 0x8804 with a failed transaction, and no
-+	 * consumer on this board uses its pins, so leave it out entirely. */
++	/*
++	 * Of the blocks this dtsi describes, only the device itself answers: both
++	 * the pin block at 0x8800 and the temperature alarm at 0xa00 reply to reads
++	 * with failed transactions on this part, and nothing on the board consumes
++	 * either. Keep the device so the driver can name it, drop the children so
++	 * the bus is not probed for registers that are not there.
++	 */
 +	/delete-node/ gpio@8800;
++	/delete-node/ temp-alarm@a00;
++};
++
++/* The zone above had no sensor behind it once the alarm was dropped. */
++/ {
++	thermal-zones {
++		/delete-node/ pmd8028-thermal;
++	};
 +};
