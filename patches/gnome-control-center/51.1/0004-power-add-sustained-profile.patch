@@ -1,0 +1,45 @@
+Description: Offer the sustained power profile in the Power panel
+Origin: vendor, https://gitlab.gnome.org/GNOME/gnome-control-center
+Forwarded: no
+
+--- a/panels/power/cc-power-profile-row.c
++++ b/panels/power/cc-power-profile-row.c
+@@ -129,6 +129,10 @@ cc_power_profile_row_new (CcPowerProfile power_profile)
+         text = C_("Power profile", "P_ower Saver");
+         subtext = _("Reduced performance and power usage");
+         break;
++    case CC_POWER_PROFILE_SUSTAINED:
++        text = C_("Power profile", "S_ustained");
++        subtext = _("Steady performance with less heat");
++        break;
+     default:
+         g_assert_not_reached ();
+     }
+@@ -148,6 +152,8 @@ cc_power_profile_from_str (const char *profile)
+         return CC_POWER_PROFILE_BALANCED;
+     if (g_strcmp0 (profile, "performance") == 0)
+         return CC_POWER_PROFILE_PERFORMANCE;
++    if (g_strcmp0 (profile, "sustained") == 0)
++        return CC_POWER_PROFILE_SUSTAINED;
+ 
+     g_warning ("Unknown power profile: %s", profile);
+ 
+@@ -164,6 +170,8 @@ cc_power_profile_to_str (CcPowerProfile profile)
+         return "balanced";
+     case CC_POWER_PROFILE_PERFORMANCE:
+         return "performance";
++    case CC_POWER_PROFILE_SUSTAINED:
++        return "sustained";
+     default:
+         g_assert_not_reached ();
+     }
+--- a/panels/power/cc-power-profile-row.h
++++ b/panels/power/cc-power-profile-row.h
+@@ -33,6 +33,7 @@ typedef enum {
+     CC_POWER_PROFILE_PERFORMANCE,
+     CC_POWER_PROFILE_BALANCED,
+     CC_POWER_PROFILE_POWER_SAVER,
++    CC_POWER_PROFILE_SUSTAINED,
+     NUM_CC_POWER_PROFILES,
+     /* The unknown profile is intentionally not counted as a profile. It exists to handle unsupported profiles. */
+     CC_POWER_PROFILE_UNKNOWN

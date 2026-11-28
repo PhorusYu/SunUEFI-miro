@@ -33,6 +33,15 @@
         "url": "https://gitlab.gnome.org/GNOME/gnome-control-center",
         "drop_when": "Check graphics context realization and report errors when renderer queries fail."
       }
+    },
+    {
+      "file": "0004-power-add-sustained-profile.patch",
+      "sha256": "3c575d8f129443b4dbedfb50e190dd92075f298a11e6a02a677bb0d586b6a58d",
+      "upstream": {
+        "status": "downstream",
+        "url": "https://gitlab.gnome.org/GNOME/gnome-control-center",
+        "drop_when": "GNOME Settings offers profiles that are not one of the three standard names, so the extra row comes from the profile list."
+      }
     }
   ]
 }
