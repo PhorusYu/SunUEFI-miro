@@ -2,8 +2,12 @@
   "schema_version": 1,
   "component": "ffmpeg-v4l2m2m",
   "upstream_version": "9.0.2",
-  "local_revision": "sunuefi7",
-  "targets": ["debian-gnome", "debian-kde", "debian-denial"],
+  "local_revision": "sunuefi8",
+  "targets": [
+    "debian-gnome",
+    "debian-kde",
+    "debian-denial"
+  ],
   "upstream": {
     "status": "downstream",
     "url": "https://github.com/FFmpeg/FFmpeg/tree/n9.0.2/libavcodec",
@@ -48,11 +52,6 @@
       "license": "LGPL-2.1-or-later; retain upstream file notices"
     },
     {
-      "path": "0002-v4l2m2m-copy-visible-nv12-rows.patch",
-      "sha256": "28006717fe6028af22c76b9af3215dc05fc16ee7bd034d26c0ba55259ee3e2f2",
-      "license": "LGPL-2.1-or-later; retain upstream file notices"
-    },
-    {
       "path": "0003-v4l2m2m-stop-unstarted-encoder.patch",
       "sha256": "63ec598d048ead5424f6cc1eb882b430ff268c368838057b439cdf98ee172c2d",
       "license": "LGPL-2.1-or-later; retain upstream file notices"
@@ -76,6 +75,17 @@
       "path": "0010-matroska-write-late-h26x-codec-private.patch",
       "sha256": "ef26f34e8ced07ec3384f65960928bca3796f35dfbf4081ecc9a432fe72a9974",
       "license": "LGPL-2.1-or-later; retain upstream file notices"
+    },
+    {
+      "path": "../../../linux/bsp/patches/ffmpeg/0011-v4l2_buffers-buffer-alignment.patch",
+      "sha256": "8fea941f67cd356e2e2e54d62da89631a9901fd16dc3daa0d6fb2ee37a575f1b",
+      "license": "LGPL-2.1-or-later; retain upstream file notices",
+      "upstream": {
+        "status": "merged",
+        "url": "https://github.com/FFmpeg/FFmpeg/commit/b8f159858e2fd29dae4fa34d9e713bbf9bbf190e",
+        "commit": "b8f159858e2fd29dae4fa34d9e713bbf9bbf190e",
+        "drop_when": "The selected FFmpeg release copies V4L2 frames using the aligned bytesperline the driver reports when the buffer width differs from the frame width (also the fix for CVE-2026-125270)."
+      }
     }
   ],
   "verification": {
