@@ -1,0 +1,100 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Phorus <littleyuer666@qq.com>
+Date: Sun, 29 Nov 2026 03:01:00 +0800
+Subject: [PATCH] mfd: qcom-spmi-pmic: support the pmd802x PMIC die
+
+The die at SPMI sid 4 on this board answers a read of PMIC_TYPE (0x104) with a
+failed transaction: it implements neither that register nor the revision
+registers behind it, unlike the PMICs the driver learns its identity from. The
+generic probe therefore fails and takes the whole device down with it, so the
+temperature alarm and the four GPIOs of the die never appear, and every boot
+logs
+
+  spmi spmi-0: pmic_arb_check_chnl_status_v1: 0x4 0x104: transaction failed
+  WARNING: drivers/spmi/spmi-pmic-arb.c:316
+
+Recognise qcom,pmd802x in the match table and take its name from the binding
+instead of reading the type register. Add the matching GPIO pin controller
+compatible; the die carries four pins, the same as pmd8028.
+---
+ .../devicetree/bindings/mfd/qcom,spmi-pmic.yaml     |  1 +
+ .../devicetree/bindings/pinctrl/qcom,pmic-gpio.yaml |  2 ++
+ drivers/mfd/qcom-spmi-pmic.c                        | 13 +++++++++++--
+ drivers/pinctrl/qcom/pinctrl-spmi-gpio.c            |  1 +
+ 4 files changed, 15 insertions(+), 2 deletions(-)
+
+diff --git a/Documentation/devicetree/bindings/mfd/qcom,spmi-pmic.yaml b/Documentation/devicetree/bindings/mfd/qcom,spmi-pmic.yaml
+index 5e0ed30a9..a414c5775 100644
+--- a/Documentation/devicetree/bindings/mfd/qcom,spmi-pmic.yaml
++++ b/Documentation/devicetree/bindings/mfd/qcom,spmi-pmic.yaml
+@@ -78,6 +78,7 @@ properties:
+           - qcom,pmc8180c
+           - qcom,pmc8380
+           - qcom,pmcx0102
++          - qcom,pmd802x
+           - qcom,pmd8028
+           - qcom,pmd9635
+           - qcom,pmg1110
+diff --git a/Documentation/devicetree/bindings/pinctrl/qcom,pmic-gpio.yaml b/Documentation/devicetree/bindings/pinctrl/qcom,pmic-gpio.yaml
+index d594bd2be..2c08462d2 100644
+--- a/Documentation/devicetree/bindings/pinctrl/qcom,pmic-gpio.yaml
++++ b/Documentation/devicetree/bindings/pinctrl/qcom,pmic-gpio.yaml
+@@ -61,6 +61,7 @@ properties:
+           - qcom,pmc8180c-gpio
+           - qcom,pmc8380-gpio
+           - qcom,pmcx0102-gpio
++          - qcom,pmd802x-gpio
+           - qcom,pmd8028-gpio
+           - qcom,pmg1110-gpio
+           - qcom,pmh0101-gpio
+@@ -156,6 +157,7 @@ allOf:
+               - qcom,pm8005-gpio
+               - qcom,pm8450-gpio
+               - qcom,pm8916-gpio
++              - qcom,pmd802x-gpio
+               - qcom,pmd8028-gpio
+               - qcom,pmg1110-gpio
+               - qcom,pmk8350-gpio
+diff --git a/drivers/mfd/qcom-spmi-pmic.c b/drivers/mfd/qcom-spmi-pmic.c
+index b4b178caf..31a1a5098 100644
+--- a/drivers/mfd/qcom-spmi-pmic.c
++++ b/drivers/mfd/qcom-spmi-pmic.c
+@@ -67,6 +67,7 @@ static const struct of_device_id pmic_spmi_id_table[] = {
+ 	{ .compatible = "qcom,pmk8002", .data = N_USIDS(2) },
+ 	{ .compatible = "qcom,pmp8074", .data = N_USIDS(2) },
+ 	{ .compatible = "qcom,smb2351", .data = N_USIDS(2) },
++	{ .compatible = "qcom,pmd802x", .data = N_USIDS(1) },
+ 	{ .compatible = "qcom,spmi-pmic", .data = N_USIDS(1) },
+ 	{ }
+ };
+@@ -266,8 +267,16 @@ static int pmic_spmi_probe(struct spmi_device *sdev)
+ 
+ 	ctx->num_usids = (uintptr_t)device_get_match_data(&sdev->dev);
+ 
+-	/* Only the first slave id for a PMIC contains this information */
+-	if (sdev->usid % ctx->num_usids == 0) {
++	/*
++	 * pmd802x is a PMIC die: it implements neither the PMIC_TYPE register at
++	 * 0x104 that identifies the other PMICs nor the revision registers behind
++	 * it, so reading them is answered with a failed transaction. Take the name
++	 * from the binding and leave the revision fields empty.
++	 */
++	if (of_device_is_compatible(sdev->dev.of_node, "qcom,pmd802x")) {
++		ctx->pmic.name = "qcom,pmd802x";
++	} else if (sdev->usid % ctx->num_usids == 0) {
++		/* Only the first slave id for a PMIC contains this information */
+ 		ret = pmic_spmi_load_revid(regmap, &sdev->dev, &ctx->pmic);
+ 		if (ret < 0)
+ 			return ret;
+diff --git a/drivers/pinctrl/qcom/pinctrl-spmi-gpio.c b/drivers/pinctrl/qcom/pinctrl-spmi-gpio.c
+index 5d7a51e1c..ed6ff291f 100644
+--- a/drivers/pinctrl/qcom/pinctrl-spmi-gpio.c
++++ b/drivers/pinctrl/qcom/pinctrl-spmi-gpio.c
+@@ -1311,6 +1311,7 @@ static const struct of_device_id pmic_gpio_of_match[] = {
+ 	{ .compatible = "qcom,pma8084-gpio", .data = (void *) 22 },
+ 	{ .compatible = "qcom,pmc8380-gpio", .data = (void *) 10 },
+ 	{ .compatible = "qcom,pmcx0102-gpio", .data = (void *)14 },
++	{ .compatible = "qcom,pmd802x-gpio", .data = (void *) 4 },
+ 	{ .compatible = "qcom,pmd8028-gpio", .data = (void *) 4 },
+ 	{ .compatible = "qcom,pmg1110-gpio", .data = (void *) 4 },
+ 	{ .compatible = "qcom,pmh0101-gpio", .data = (void *)18 },

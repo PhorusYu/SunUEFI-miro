@@ -3927,6 +3927,30 @@
       "original_commit": "8d77d1aaf09ba17d1c282a4df97c470f9c94e5c3",
       "original_parent": "270a470d4374b2d9b77b962b9881ee457a1771f9",
       "tree": "97bc8f0a542704cd79c77a432b9850b0b553835d"
+    },
+    {
+      "file": "0474-LOCAL-mfd-qcom-spmi-pmic-add-pmd802x.patch",
+      "sha256": "bc64cf140cd2a2bab3dd100a5be1f48c71f3c567c1ef8d8954888e7c965029a3",
+      "upstream": {
+        "status": "downstream",
+        "url": "https://github.com/blu-sharky/linux-piano",
+        "drop_when": "The selected kernel identifies a PMIC die that has no PMIC_TYPE register from its binding, and the board device tree names the sid 4 part pmd802x."
+      },
+      "original_commit": "0eea2c8d28de6beb5270a588c51df659fb70f9eb",
+      "original_parent": "1d37a357e0420e6fc88d95541daf7784c663833f",
+      "tree": "e8ee355dfc63c7d5534db44198de60c2d3b9681f"
+    },
+    {
+      "file": "0475-LOCAL-arm64-dts-qcom-sm8750-piano-pmd802x.patch",
+      "sha256": "7953b01739f27dcc0d3f7f7eb9ff3b528aef48c8b0f55cc80e395e3944712bb6",
+      "upstream": {
+        "status": "downstream",
+        "url": "https://github.com/blu-sharky/linux-piano",
+        "drop_when": "The selected kernel identifies a PMIC die that has no PMIC_TYPE register from its binding, and the board device tree names the sid 4 part pmd802x."
+      },
+      "original_commit": "0eea2c8d28de6beb5270a588c51df659fb70f9eb",
+      "original_parent": "1d37a357e0420e6fc88d95541daf7784c663833f",
+      "tree": "e8ee355dfc63c7d5534db44198de60c2d3b9681f"
     }
   ],
   "provenance": {
