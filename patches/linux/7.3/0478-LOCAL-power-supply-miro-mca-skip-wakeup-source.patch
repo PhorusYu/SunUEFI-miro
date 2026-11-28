@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Phorus <littleyuer666@qq.com>
+Date: Sun, 29 Nov 2026 04:53:05 +0800
+Subject: [PATCH] power: supply: miro_mca: do not wake the system from charger
+ notifications
+
+power_supply_changed() takes a pm_stay_awake() reference on the supply, so
+every charger or USB-event update aborted a suspend in progress: the wakeup
+source miro-mca-usb was observed going from 33 to 34 events across a suspend
+that ended after two seconds.
+
+The state is polled again on resume, so this supply does not need to keep the
+system awake by itself. Set no_wakeup_source and let the suspend proceed.
+---
+ drivers/power/supply/miro_mca.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/drivers/power/supply/miro_mca.c b/drivers/power/supply/miro_mca.c
+index d8e0476e7..31c4b2440 100644
+--- a/drivers/power/supply/miro_mca.c
++++ b/drivers/power/supply/miro_mca.c
+@@ -509,6 +509,13 @@ static int miro_mca_probe(struct auxiliary_device *adev,
+ 	if (IS_ERR(mca->client))
+ 		return PTR_ERR(mca->client);
+ 	cfg.drv_data = mca;
++	/*
++	 * power_supply_changed() takes a pm_stay_awake() reference on the supply,
++	 * so a charger or USB-event update aborts a suspend in progress. The state
++	 * is polled again on resume anyway, so this supply does not need to wake
++	 * the system by itself.
++	 */
++	cfg.no_wakeup_source = true;
+ 	mca->usb = devm_power_supply_register(dev, &miro_mca_desc, &cfg);
+ 	if (IS_ERR(mca->usb))
+ 		return PTR_ERR(mca->usb);

@@ -1,0 +1,133 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Phorus <littleyuer666@qq.com>
+Date: Sun, 29 Nov 2026 04:53:05 +0800
+Subject: [PATCH] drm/msm/dpu: stop vetoing system suspend over a stuck colour
+ DMA
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The panel never stayed asleep because the suspend never started: the DPU
+returned -EBUSY from dpu_runtime_suspend() whenever a colour REGDMA transfer
+was still marked in flight, and one such transfer is easy to leave behind — it
+is kicked while the CTL clocks are being torn down, so its completion never
+arrives and queue_reset() cannot confirm the stop either.
+
+Two changes:
+
+- dpu_lutdma_stop() resets the active queue and retires the reference, and is
+  called from dpu_crtc_disable() while the CTL and REGDMA clocks are certainly
+  on, which is the only point where the reset can succeed.
+- dpu_runtime_suspend() no longer turns a transfer it cannot stop into a veto.
+  The colour tables it carries are reprogrammed by the next commit after
+  resume, so aborting a whole system suspend over them is the wrong trade.
+
+With this, s2idle enters and stays: a 60 s suspend woken by the RTC alarm
+shows up in /sys/kernel/debug/sleep_time and resumes with the panel, the
+video codec and the network intact.
+---
+ drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c   | 14 +++++++++++
+ drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c    | 11 ++++++--
+ drivers/gpu/drm/msm/disp/dpu1/dpu_lutdma.c | 29 ++++++++++++++++++++++
+ drivers/gpu/drm/msm/disp/dpu1/dpu_lutdma.h |  1 +
+ 4 files changed, 53 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
+index 6e3eeec32..a549cf5a2 100644
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_crtc.c
+@@ -1358,6 +1358,20 @@ static void dpu_crtc_disable(struct drm_crtc *crtc,
+ 
+ 	DRM_DEBUG_KMS("crtc%d\n", crtc->base.id);
+ 
++	/*
++	 * A colour DMA kicked while the CTL was being torn down never sees its
++	 * completion and keeps the in-flight flag, which makes the DPU refuse to
++	 * runtime suspend with -EBUSY and blocks system sleep. Stop it here, while
++	 * the CTL and REGDMA clocks are definitely on; the runtime suspend path
++	 * cannot do it, the block is already gated there.
++	 */
++	if (!old_crtc_state->self_refresh_active && crtc->dev->dev_private) {
++		struct msm_drm_private *priv = crtc->dev->dev_private;
++
++		if (priv->kms)
++			dpu_lutdma_stop(to_dpu_kms(priv->kms)->lutdma);
++	}
++
+ 	/* If disable is triggered while in self refresh mode,
+ 	 * reset the encoder software state so that in enable
+ 	 * it won't trigger a warn while assigning crtc.
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c
+index f89c9b34a..f66820a83 100644
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_kms.c
+@@ -1475,8 +1475,15 @@ static int __maybe_unused dpu_runtime_suspend(struct device *dev)
+ 	struct msm_drm_private *priv = platform_get_drvdata(pdev);
+ 	struct dpu_kms *dpu_kms = to_dpu_kms(priv->kms);
+ 
+-	if (!dpu_lutdma_idle(dpu_kms->lutdma))
+-		return -EBUSY;
++	/*
++	 * A colour DMA kicked while the CTL was being torn down never sees its
++	 * completion and keeps the in-flight flag. Try to stop it; if the reset
++	 * cannot be confirmed, suspend anyway. Returning -EBUSY here aborts the
++	 * whole system suspend over a transfer whose colour tables are
++	 * reprogrammed on the next commit after resume.
++	 */
++	if (!dpu_lutdma_idle(dpu_kms->lutdma) && !dpu_lutdma_stop(dpu_kms->lutdma))
++		dev_warn_ratelimited(dev, "colour DMA still in flight at suspend, continuing\n");
+ 
+ 	clk_bulk_disable_unprepare(dpu_kms->num_clocks, dpu_kms->clocks);
+ 
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_lutdma.c b/drivers/gpu/drm/msm/disp/dpu1/dpu_lutdma.c
+index 3a33c69d2..d9e344531 100644
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_lutdma.c
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_lutdma.c
+@@ -378,6 +378,35 @@ struct dpu_lutdma *dpu_lutdma_init(struct dpu_kms *kms)
+ 	return ERR_PTR(ret);
+ }
+ 
++/**
++ * dpu_lutdma_stop - stop a transfer that is still marked in flight
++ *
++ * Called from the DPU runtime suspend path, where the clocks are still on, so
++ * the queue can actually be reset. dpu_lutdma_quiesce() cannot be used there:
++ * it marks the DMA faulted for good, which is right for unbind but wrong for a
++ * system suspend that has to resume afterwards.
++ *
++ * Returns true when nothing is in flight any more.
++ */
++bool dpu_lutdma_stop(struct dpu_lutdma *dma)
++{
++	bool stopped = true;
++
++	if (!dma || !READ_ONCE(dma->inflight))
++		return true;
++
++	mutex_lock(&dma->lock);
++	if (READ_ONCE(dma->inflight)) {
++		if (!queue_reset(dma, dma->active_ctl))
++			retire_reference(dma);
++		else
++			stopped = false;
++	}
++	mutex_unlock(&dma->lock);
++
++	return stopped && !READ_ONCE(dma->inflight);
++}
++
+ void dpu_lutdma_quiesce(struct dpu_lutdma *dma)
+ {
+ 	if (!dma)
+diff --git a/drivers/gpu/drm/msm/disp/dpu1/dpu_lutdma.h b/drivers/gpu/drm/msm/disp/dpu1/dpu_lutdma.h
+index 1bdefd0fc..6824dbfbd 100644
+--- a/drivers/gpu/drm/msm/disp/dpu1/dpu_lutdma.h
++++ b/drivers/gpu/drm/msm/disp/dpu1/dpu_lutdma.h
+@@ -22,6 +22,7 @@ int dpu_lutdma_submit_output_color(struct dpu_lutdma *dma, struct dpu_hw_ctl *ct
+ 			u32 dspp_mask, const struct dpu_hw_gc_lut *gc_lut,
+ 			const struct drm_color_lut *igc_lut,
+ 			const struct dpu_hw_gamut_lut *gamut);
++bool dpu_lutdma_stop(struct dpu_lutdma *dma);
+ void dpu_lutdma_quiesce(struct dpu_lutdma *dma);
+ int dpu_lutdma_submit_gc(struct dpu_lutdma *dma, struct dpu_hw_ctl *ctl,
+ 			u32 dspp_mask, const struct dpu_hw_gc_lut *lut);

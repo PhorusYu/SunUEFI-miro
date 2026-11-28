@@ -4005,6 +4005,30 @@
       "original_commit": "59bb76b7e475cc802d56679ed5a83de114900afe",
       "original_parent": "7963ffe63bf1e6d5865f3f2b757d977523e7cdd4",
       "tree": "1ce561e032a1c3fe096c989450f4f8627ac545b8"
+    },
+    {
+      "file": "0477-LOCAL-drm-msm-dpu-stop-vetoing-system-suspend.patch",
+      "sha256": "f2de8aa3f254e81d1b20488dfcc3b460084481ec3f3a1651ed29b99ed54d293f",
+      "upstream": {
+        "status": "downstream",
+        "url": "https://github.com/blu-sharky/linux-piano",
+        "drop_when": "The selected kernel stops a stuck colour DMA from vetoing system suspend."
+      },
+      "original_commit": "67e545c9cf36f335c51c00571f584f379eb3a036",
+      "original_parent": "dd29cd292bbd685f6a7af21a50409b81e0a42c13",
+      "tree": "c7ab791bacac59041fa249ac8b40f9450c9d5c3f"
+    },
+    {
+      "file": "0478-LOCAL-power-supply-miro-mca-skip-wakeup-source.patch",
+      "sha256": "6d0d00efad8e9d1ef25575e8b6bbb32a0a9aa408cd06f9845b8e0ccf656cd8b3",
+      "upstream": {
+        "status": "downstream",
+        "url": "https://github.com/blu-sharky/linux-piano",
+        "drop_when": "The selected kernel does not make the charger supply a wakeup source."
+      },
+      "original_commit": "67e545c9cf36f335c51c00571f584f379eb3a036",
+      "original_parent": "dd29cd292bbd685f6a7af21a50409b81e0a42c13",
+      "tree": "c7ab791bacac59041fa249ac8b40f9450c9d5c3f"
     }
   ],
   "provenance": {
