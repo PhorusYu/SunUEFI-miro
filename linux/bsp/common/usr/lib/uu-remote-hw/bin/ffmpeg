@@ -1,0 +1,121 @@
+#!/bin/bash
+# Hardware encoder path for uu-remote.
+#
+# Only the real capture call (rawvideo on stdin) is rewritten; everything else,
+# encoders probes included, passes straight through to the distribution FFmpeg.
+#
+# - libx264 becomes h264_v4l2m2m with NV12 input; x264-only options are dropped
+# - frame_relay.py republishes the newest frame at a constant rate, because the
+#   portal capture is damage driven and a static desktop would otherwise starve
+#   the encoder
+# - nalsps.py inserts AUD per frame and SPS/PPS before every IDR, the shape the
+#   host splits access units on
+#
+# The FFmpeg the image installs carries the upstream V4L2 buffer alignment fix,
+# so the native frame width is encoded directly. Systems without that fix can
+# set UU_FORCE_SCALE=1 to scale the width down to a multiple of 128, which is
+# what the encoder used to need.
+LOG=/tmp/uu-shim.log
+printf '%s ARGV: %s\n' "$(date '+%F %T')" "$*" >> "$LOG" 2>/dev/null || true
+
+is_capture=0
+for a in "$@"; do [ "$a" = "rawvideo" ] && is_capture=1; done
+if (( ! is_capture )); then
+  # AUDIO-PAGES: the caller feeds every Ogg page to the RTP track as a single
+  # 20 ms sample, but with the stock page_duration (20 ms) ffmpeg packs two
+  # 20 ms Opus packets into about 20% of the pages, so the media timeline drifts
+  # and the viewer speeds up to catch up. A page duration below the frame length
+  # makes ffmpeg flush one packet per page.
+  fixed=()
+  prev=""
+  for a in "$@"; do
+    if [ "$prev" = "-page_duration" ]; then
+      fixed+=("10000")
+      prev=""
+      continue
+    fi
+    fixed+=("$a")
+    prev="$a"
+  done
+  exec /usr/bin/ffmpeg "${fixed[@]}"
+fi
+
+args=("$@")
+out=()
+hw=0
+skip=0
+fps=""
+W=1440; H=3200
+for ((i=0; i<${#args[@]}; i++)); do
+  a=${args[$i]}
+  nxt=${args[$((i+1))]}
+  if (( skip )); then skip=0; continue; fi
+  case "$a" in
+    -framerate|-r) fps=$nxt;;
+    -video_size) W=${nxt%x*}; H=${nxt#*x};;
+    -c:v|-codec:v)
+      case "$nxt" in
+        libx264|libx264rgb) out+=("-c:v" "h264_v4l2m2m"); hw=1; skip=1; continue;;
+      esac
+      ;;
+  esac
+  if (( hw )); then
+    case "$a" in
+      -pix_fmt) out+=("-pix_fmt" "nv12"); skip=1; continue;;
+      -preset|-tune|-crf|-profile:v|-level|-threads|-x264-params|-x264opts) skip=1; continue;;
+    esac
+  fi
+  out+=("$a")
+done
+
+if (( ! hw )); then
+  exec /usr/bin/ffmpeg "${args[@]}"
+fi
+[ -n "$fps" ] || fps=30
+
+W2=$(( (W / 128) * 128 )); [ "$W2" -ge 128 ] || W2=128
+H2=$(( H * W2 / W )); [ $(( H2 % 2 )) -eq 0 ] || H2=$(( H2 - 1 ))
+extra=()
+if [ -n "${UU_FORCE_SCALE:-}" ] && [ "$W2" -ne "$W" ]; then
+  # MERGE-VF: if the caller already passes its own filter graph, extend it
+  # instead of adding a second -vf (ffmpeg would reject the duplicate).
+  merged=0
+  for ((j=0; j<${#out[@]}; j++)); do
+    if [ "${out[$j]}" = "-vf" ]; then
+      out[$((j+1))]="${out[$((j+1))]},scale=${W2}:${H2}:flags=bilinear"
+      merged=1
+      break
+    fi
+  done
+  (( merged )) || extra+=("-vf" "scale=${W2}:${H2}:flags=bilinear")
+fi
+
+pos=-1; seen_i=0
+for ((j=0; j<${#out[@]}; j++)); do
+  [ "${out[$j]}" = "-i" ] && seen_i=1
+  if (( seen_i )) && [ "${out[$j]}" = "-f" ]; then pos=$j; break; fi
+done
+# The caller may describe its input with -pixel_format (a demuxer option) rather
+# than -pix_fmt; v4l2_m2m has no converter and refuses anything but NV12, so the
+# output options below carry it when the caller did not.
+have_pix_fmt=0
+for ((j=0; j<${#out[@]}; j++)); do
+  [ "${out[$j]}" = "-pix_fmt" ] && have_pix_fmt=1
+done
+pix=()
+(( have_pix_fmt )) || pix=("-pix_fmt" "nv12")
+
+tail_extra=("${extra[@]}" "${pix[@]}" -bsf:v "h264_metadata=tick_rate=$fps")
+if (( pos >= 0 )); then
+  out=("${out[@]:0:pos}" "${tail_extra[@]}" "${out[@]:pos}")
+else
+  out+=("${tail_extra[@]}")
+fi
+
+# The relay repeats the newest frame at the target rate but drops instead of
+# queueing when the encoder is behind, so a static desktop still produces
+# access units without building latency.
+/usr/bin/python3 "$(dirname "$0")/../frame_relay.py" "$W" "$H" "$fps" \
+  | /usr/bin/nice -n 10 /usr/bin/ffmpeg "${out[@]}" \
+  | /usr/bin/python3 "$(dirname "$0")/../nalsps.py"
+exit ${PIPESTATUS[0]}
