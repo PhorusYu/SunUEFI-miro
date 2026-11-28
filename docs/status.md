@@ -14,6 +14,9 @@ SunUEFI-miro 面向 Redmi K80 Pro（`miro`，SM8750）独立维护。当前实�
 | 内置扬声器 | TFA9865 双扬声器左右声道清晰播放，音量调节可用 |
 | 内置麦克风 | WCD9395 双麦录音可用，GNOME 提供一个内置麦入口，语音试听清楚 |
 | USB-C 耳机 | WCD9395 耳机播放可用 |
+| 硬件视频编码 | `qcom-iris` 的 `h264_v4l2m2m` 可用，原生 1440×3200 编码（PSNR 43.29 dB）；uu-remote 经镜像内垫片走硬件编码，整机负载 0.69（纯 x264 为 3.6） |
+| 电源模式 | GNOME 电源模式四档（省电/平衡/性能/持续），底层为 TuneD 配置；负载实测省电 4392 mW、平衡 9506 mW，持续档避开固件限频后 Geekbench 7 多核 9490 分 |
+| 中文环境 | 默认 `zh_CN.UTF-8`，界面、日期与 Firefox 语言包为中文，ibus 拼音可用 |
 | 电池与充电 | bq27z561 电量读取与安全 5 V 充电控制可用；支持输入限流、恒压和温度保护 |
 
 显示唤醒：DPMS 熄屏后黑屏已定位并修复，待观察熄屏功耗后再定稿。机制摘要：唤醒时若 DSI 控制器刚从 runtime-suspend 恢复（`DSI power-on runtime PM ret=0`），首条 DCS 命令的 DMA 永不完成（`STATUS0=0x3`、无 `DMA_DONE`、DSI IRQ 计数不动），面板初始化随之中止，并连带 REGDMA、frame done、kickoff 超时；把 DSI 与 PHY 保持在 runtime-active 后该路径不再出现。另一处问题是每次 unprepare 都复位并全量初始化面板，面板帧存被清空，唤醒后有数秒全屏花屏；改为熄屏只发 `0x28` 并把 DBV 归零、亮屏只发 `0x29` 后消失。背光/DBV 通路本身正常且线性（15 极暗、1149 明显可见、4095 最亮）。#98 实机按电源键熄屏 3 秒再亮屏，直接回到原画面，无花屏、无内核显示报错。补丁与当前面板驱动副本见 `tools/patches/display/`。遗留：link 与面板供电轨在熄屏期间保持供电，需实测待机功耗并确认是否收敛为"仅在 unprepare 与下次 prepare 之间持有"；面板不再进入 sleep-in（`0x10`）。
@@ -26,7 +29,7 @@ DSI resume 根因未解决（2026-11-28 三次对照实验）：目标是去掉 
 
 Resources 的 GPU 项为 N/A 的原因（2026-11-28 实机核对）：`/sys/class/drm/card1/device` 在 msm 上是**显示控制器**（`msm_dpu`，compatible `qcom,sm8750-dpu`），不是 PCI GPU，因此 `OtherGpu::name()` 走的 `Device::name()` 取不到名字；该节点下也没有 hwmon，温度、功耗、频率、VRAM 相应为 N/A。DT 中 GPU 节点为 `soc@0/gpu@3d00000`（`qcom,adreno-44050001`、`#cooling-cells = <2>`、phandle 347），但本平台没有任何 thermal zone 的 cooling-device 引用该 phandle，现有 `platform::node_thermal_paths()` 因此返回空，回落到不存在的 hwmon。真实可用的数据是 `/sys/class/devfreq/3d00000.gpu`（频率）与 `gpuss0`–`gpuss7` 温区。
 
-上述缺口已由 0002/0003 两个补丁补齐（实机确认）：GPU 名称取标准 GTK helper 报出的 renderer 字符串（`Adreno (TM) 830v1`，与设置页同源，不硬编码型号），厂商取设备树根 compatible 的 vendor 前缀（`qcom` → `Qualcomm`），时钟取 `/sys/class/devfreq/3d00000.gpu/cur_freq`（实测 160 MHz 起随负载变化），温度由 `gpuss*` 温区匹配得到（实测 46–48 °C）。仍然为 N/A 的是硬件与内核未暴露的项：使用率/编解码占用（无 `gpu_busy_percent` 或引擎统计）、VRAM（统一内存）、功耗（无 hwmon）、链路（非 PCIe）。
+上述缺口已由 0002/0003 两个补丁补齐（实机确认）：GPU 名称取标准 GTK helper 报出的 renderer 字符串（`Adreno (TM) 830v1`，与设置页同源，不硬编码型号），厂商取设备树根 compatible 的 vendor 前缀（`qcom` → `Qualcomm`），时钟取 `/sys/class/devfreq/3d00000.gpu/cur_freq`（实测 160 MHz 起随负载变化），温度由 `gpuss*` 温区匹配得到（实测 46–48 °C）。GPU 使用率与温度现由内核属性提供（`gpu_busy_percent`、`gpu_temp`），Resources 以它们为回退来源。仍然为 N/A 的是内核未暴露的项：编解码引擎占用、VRAM（统一内存）、功耗（无 hwmon）、链路（非 PCIe）。
 
 注意：GPU 名称依赖打过补丁的 GTK（helper 的 EGL 初始化由 GTK MR 10780 回移修复）。若 GTK 回退为官方包，helper 会报 `No EGL configuration available`，名称退回 N/A，其余字段不受影响。
 

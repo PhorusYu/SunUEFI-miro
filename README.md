@@ -16,11 +16,14 @@
 - **Wi-Fi 7、蓝牙与 USB NCM**：WCN7861 Wi-Fi 7（`ath12k` `peach hw2.0` + AOSS PDC 投票，支持固定原厂 MAC）、WCN7861 蓝牙（`qcom,wcn7861-bt` + `miro-bt-setup.service`）与 USB NCM（`eusb2-repeater` + `udhcpd`）可用。
 - **内置扬声器与麦克风**：TFA9865 双扬声器左右声道播放、WCD9395 内置双麦录音及 USB-C 耳机播放正常；通过 ALSA UCM2 / PipeWire 在 GNOME 中使用。蓝牙 UART 使用 3.2 Mbps，保留 A2DP 播放。
 - **电池电量与安全 5V 充电**：`bq27z561-0` 独立电量计 + `miro-adsp.service`（ADSP `charger_pd`）+ `miro_mca` 安全 5V 普通充电控制（支持 SDP/CDP/DCP/PD 限流、`4400 mV` 恒压、温度/电压保护及 `charge_behaviour`）。
+- **硬件视频编码与远程桌面**：VPU（`qcom-iris`）的 `h264_v4l2m2m` 编码器可用，采用原生 1440×3200 编码（PSNR 43.29 dB）。uu-remote 通过镜像内的垫片把采集参数改成硬件编码，整机负载从 3.6 降到 0.69；桌面音频与画面同时可用。
+- **电源模式**：GNOME 设置里有省电、平衡、性能、持续四档，底层是 TuneD 配置文件（`linux/bsp/power-profiles/`）。负载实测省电档 4392 mW、平衡档 9506 mW；持续档把大核限在 3513600 kHz，避开固件的温度限频，Geekbench 7 多核 9490 分高于不设限的 8384 分。
+- **中文环境**：镜像默认 `zh_CN.UTF-8`，界面、日期格式与 Firefox 语言包均为中文，ibus 拼音可用（`Super+Space` 切换）。
 - **无损双系统分区**：基于 `piano-resize-f2fs` 与 `piano-storage` 无损收缩 `userdata`，建立 `sunuefi_esp`（512 MiB）与 `sunuefi_root`（`LABEL=PIANOROOT`）。
 
-已知显示问题：Linux 熄屏（DPMS）后唤醒可能保持黑屏；实机曾通过完整关机后重新启动恢复显示。当前不视为熄屏唤醒已解决。
+熄屏唤醒：DPMS 熄屏后再亮屏可回到原画面，无花屏、无内核显示报错。做法是让 DSI 与 PHY 在 runtime PM 期间保持上电（`pm_runtime_get_noresume`），并让熄屏只发 `0x28`、亮屏只发 `0x29`，不再每次重新初始化面板。
 
-桌面硬件信息修复：GTK `4.24.1+ds-1+sunuefi1` 安装包已构建并通过包与库接口检查；Resources `51.0+ds-3+sunuefi1` 安装包也已构建，CPU 名称和 CPU/GPU 温度补丁通过解析测试及整应用编译检查。设置应用 `1:51.1-2+sunuefi1` 安装包也已构建并通过包检查；GTK、Resources 与设置应用修复包已安装到手机；GNOME Control Center 的 GTK renderer helper 已实际返回 `Adreno (TM) 830v1`。实体设置界面尚未目视复核，Resources GPU 名称仍可能显示 N/A。
+桌面硬件信息：GTK、Resources 与设置应用三个修复包已构建并安装。设置 → 关于显示机型、CPU 名称与 `Adreno (TM) 830v1`；GPU 使用率与温度来自内核新增的 `gpu_busy_percent` 与 `gpu_temp` 属性，电源模式一栏列出四个档位。
 
 ## 仓库核心目录
 

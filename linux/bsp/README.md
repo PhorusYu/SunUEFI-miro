@@ -120,3 +120,16 @@ SteamOS 与 Nyarch 使用相同的 `any` 格式 pacman 软件包。这两个包�
 显示校准在下次内核初始化内屏时加载；移除校准后，普通 SDR 仍可用。若系统把校准打进
 了 initramfs，重启前按发行版的方式重建。
 指纹固件在后端初始化传感器时加载；移除固件不会删除指纹录入。
+
+## miro 专用配置
+
+`power-profiles/` 是 GNOME 电源模式背后的 TuneD 配置：power-saver、balanced、
+performance 三档挂到桌面的同名选项，`sustained` 用 `tuned-adm profile
+miro-sustained` 切换。它通过 `tuned-ppd` 的 drop-in 读取 `etc/tuned/miro-ppd.conf`，
+不替换发行版的 conffile。对应的包依赖（`tuned`、`tuned-ppd`、`python3-pyasyncore`）
+写在 `config/release.json`。
+
+`common/usr/lib/uu-remote-hw/` 是 uu-remote 的硬件编码垫片：把采集那一路的
+`libx264` 换成 `h264_v4l2m2m`，用 `frame_relay.py` 保持出帧、`nalsps.py` 补
+AUD 与 SPS/PPS。`common/etc/environment.d/60-uu-remote-hw.conf` 通过
+`UU_FFMPEG_ROOT` 指向它，不改用户配置。

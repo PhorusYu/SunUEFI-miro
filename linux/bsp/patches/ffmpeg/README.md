@@ -19,6 +19,14 @@ Stage a copy with `tools/prepare_ffmpeg_source.py --output build/<new-directory>
 The default series is FFmpeg 9. For SteamOS, pass
 `--series linux/bsp/patches/ffmpeg/series-8.json`.
 
+The Debian and Arch series also carry the upstream buffer alignment fix
+(`b8f159858e`): the driver reports a stride larger than the frame width, so the
+encoder input has to be copied with that `bytesperline` instead of the frame
+width. Without it the iris encoder rejects unaligned widths — 1440 gives
+horizontal banding at PSNR 6.9 dB. The same commit fixes CVE-2026-125270. It
+replaces the earlier local visible-row workaround in those series; the SteamOS
+8.1.2 series keeps that workaround because the commit targets the 9.x code.
+
 The series share the patch for the H.264 `-level:v` option. Use the integer
 level value, such as `52` for Level 5.2. If omitted, the driver keeps its
 default; if rejected, the encoder reports the error. For actual Iris
