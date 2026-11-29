@@ -390,7 +390,7 @@ def build_miro_dtb(src_dtb: Path, out_dtb: Path, work_dir: Path) -> None:
 							#size-cells = <0>;
 							dai@28 {{
 								reg = <0x28>;
-								clocks = <0x94 37 1>;
+								clocks = <PH_Q6PRMCC 37 1>;
 								clock-names = "bclk";
 							}};
 						}};
@@ -450,19 +450,41 @@ def build_miro_dtb(src_dtb: Path, out_dtb: Path, work_dir: Path) -> None:
 				dai-tdm-slot-rx-mask = <1 1>;
 			}};
 			cpu {{
-				sound-dai = <0x179 0x28>;
+				sound-dai = <PH_Q6APM_BEDAIS 0x28>;
 				dai-tdm-slot-num = <2>;
 				dai-tdm-slot-width = <32>;
 				dai-tdm-slot-tx-mask = <1 1>;
 				dai-tdm-slot-rx-mask = <1 1>;
 			}};
 			platform {{
-				sound-dai = <0x17a>;
+				sound-dai = <PH_Q6APM>;
 			}};
 		}};
 	}};
 }};
 """
+    def phandle_for(dts: str, suffix: str) -> int:
+        """在反编译出的 dts 里按节点路径后缀查 phandle。"""
+        stack = []
+        for line in dts.splitlines():
+            stripped = line.strip()
+            m = re.match(r'([\w,.\-@]+)\s*\{', stripped)
+            if m and '{' in stripped:
+                stack.append(m.group(1))
+            pm = re.search(r'phandle\s*=\s*<0x([0-9a-f]+)>', stripped)
+            if pm and '/'.join(stack[-len(suffix.split('/')):]) == suffix:
+                return int(pm.group(1), 16)
+            for _ in range(stripped.count('}')):
+                if stack:
+                    stack.pop()
+        raise SystemExit(f'找不到节点 {suffix} 的 phandle')
+
+    overlay = overlay.replace('PH_Q6APM_BEDAIS',
+                              hex(phandle_for(dts_text, 'gpr/service@1/bedais')))
+    overlay = overlay.replace('PH_Q6APM', hex(phandle_for(dts_text, 'gpr/service@1')))
+    overlay = overlay.replace('PH_Q6PRMCC',
+                              hex(phandle_for(dts_text, 'gpr/service@2/clock-controller')))
+
     dts_file.write_text(dts_text + overlay)
     subprocess.run(["dtc", "-I", "dts", "-O", "dtb", "-o", str(out_dtb), str(dts_file)], check=True)
 

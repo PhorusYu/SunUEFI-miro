@@ -55,3 +55,22 @@ platform { sound-dai = <0x17a>;        };  /* q6apm */
 覆盖层里凡是引用**自动编号**的 phandle 都不稳定。更稳的做法是改用 label
 （`<&q6apm>` 这类），或者在设备树里给被引用节点显式指定 `phandle` 值。
 本次先按语义对齐数值，后续应把整份覆盖层的自动编号引用都换成 label。
+
+## 后续：把数字引用改成构建期解析
+
+`dtb → dts` 反编译会丢掉标签，所以覆盖层里不能写 `<&q6apm>`。改成在构建时按节点
+路径查 phandle 再注入：
+
+```python
+def phandle_for(dts, suffix):       # 在反编译结果里定位节点并读出 phandle
+    ...
+overlay = overlay.replace('PH_Q6APM_BEDAIS', hex(phandle_for(dts_text, 'gpr/service@1/bedais')))
+overlay = overlay.replace('PH_Q6APM',        hex(phandle_for(dts_text, 'gpr/service@1')))
+overlay = overlay.replace('PH_Q6PRMCC',      hex(phandle_for(dts_text, 'gpr/service@2/clock-controller')))
+```
+
+`dai@28` 的 `clocks` 引用同样改成 `PH_Q6PRMCC`。其余 `0x7f0x` 引用保持不变——那些
+节点由覆盖层自己定义并写死了 phandle，不会漂移。
+
+改造后生成的 dtb 与改造前逐字节相同，说明替换没有改变语义，只是把"恰好指对"变成
+"构造上正确"。以后增删设备树节点不再影响声卡。
