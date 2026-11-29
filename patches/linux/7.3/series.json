@@ -11,8 +11,8 @@
  "kernel_version": "7.3.3",
  "base_commit": "d50d994bffa3c7c6db2d8bc4c5f0c55e3f46b0cd",
  "base_tree": "a3d0b8db615452e89f37be4454c80262c06ecc99",
- "target_tree": "2d5f64d88f41770024abf4ddf04aac10e441f067",
- "original_target_commit": "0e1aaf3de5e664d870cdfc4a311ceb01a763346d",
+ "target_tree": "cb27a319323932bee89796ec055827edd74a5f01",
+ "original_target_commit": "8cccd551f462734400c14965d9fc2e1ea43a0506",
  "source_url": "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git",
  "patches": [
   {
@@ -4059,16 +4059,16 @@
   },
   {
    "file": "0480-LOCAL-arm64-dts-qcom-sm8750-main-camera-wiring.patch",
-   "sha256": "7cfc9691270ccdf77c3c36e47933f195926ce15f81e47d69df1eeac5a4ef604c",
+   "sha256": "a766876502403a586d41259255388b6da9d8ae5957d49b834fea56caeec4ebb0",
    "upstream": {
     "status": "downstream",
     "url": "https://github.com/blu-sharky/linux-piano",
     "drop_when": "Mainline describes the piano camera rails and GPIOs itself."
    },
-   "original_commit": "0e1aaf3de5e664d870cdfc4a311ceb01a763346d",
+   "original_commit": "8cccd551f462734400c14965d9fc2e1ea43a0506",
    "original_parent": "7eedd0ad806ac6b989cd11ca325de34670459e01",
-   "tree": "2d5f64d88f41770024abf4ddf04aac10e441f067",
-   "committer_date": "2026-11-29T15:35:24+08:00"
+   "tree": "cb27a319323932bee89796ec055827edd74a5f01",
+   "committer_date": "2026-11-29T20:39:06+08:00"
   }
  ],
  "provenance": {
