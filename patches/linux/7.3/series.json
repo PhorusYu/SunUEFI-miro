@@ -3957,7 +3957,7 @@
    "file": "0472-LOCAL-soc-qcom-llcc-fix-sm8750-settings.patch",
    "sha256": "c83c683e5280051e6ea1934985440a614ccd869cee3842229d3736f01b065ea5",
    "upstream": {
-    "status": "pending",
+    "status": "downstream",
     "url": "https://lore.kernel.org/linux-arm-msm/20261113-topic-8750_llcc-bd228d96b455@xxxxxxxxxxxxxxxx/",
     "drop_when": "The selected kernel carries the SM8750 LLCC slice values from the upstream \"soc: qcom: llcc-qcom Fix SM8750 settings\" change."
    },
