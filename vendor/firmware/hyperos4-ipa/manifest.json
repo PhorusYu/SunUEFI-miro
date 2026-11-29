@@ -1,0 +1,37 @@
+{
+ "schema_version": 1,
+ "component": "hyperos4-ipa",
+ "rom": "OS3.0.302.0.WOMEUXM",
+ "source": "stock modem /image (Android /vendor/firmware_mnt/image)",
+ "files": {
+  "fw_ipa_gsi_5.5_p.elf": {
+   "bytes": 36760,
+   "sha256": "640b40ca8c641c63d8230f1686654557255714722c13557aa5d9811307e5091e"
+  },
+  "ipa_fws.b00": {
+   "bytes": 212,
+   "sha256": "f3087ce2e47ae4ea5b6e8da3b385f35019d0570a068f71a0ee29911de930e94d"
+  },
+  "ipa_fws.b01": {
+   "bytes": 18456,
+   "sha256": "13bcc0ada2096d8c2381dd30bb0e093cc1de5386e5f93069875df4e4c0597b05"
+  },
+  "ipa_fws.b02": {
+   "bytes": 128,
+   "sha256": "14024088f436ebd24b097cb113b2177e12c939efdac0211d560c7cc498611507"
+  },
+  "ipa_fws.b03": {
+   "bytes": 1000,
+   "sha256": "e27de3a89ed982c6122de06e1eec003bd44ccc7c8ae4385c18cd3c14da6edceb"
+  },
+  "ipa_fws.b04": {
+   "bytes": 3992,
+   "sha256": "d8538042ab87c83a68a9d905d93a331af1cd9092278b455dd3499e3337369dce"
+  },
+  "ipa_fws.mdt": {
+   "bytes": 4204,
+   "sha256": "b7803400cc5487cd13c10db58a835bee802279b109c712b1edce6f53194d1336"
+  }
+ },
+ "directory": "qcom/sm8750"
+}
