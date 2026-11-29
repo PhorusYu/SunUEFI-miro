@@ -305,7 +305,12 @@ def build_miro_dtb(src_dtb: Path, out_dtb: Path, work_dir: Path) -> None:
 				}};
 			}};
 		}};
-		isp@ac04000 {{ status = "disabled"; }};
+		/*
+		 * CAMSS 打开后 igt 相机的控制总线（CCI1）与 ISP 才会 probe。
+		 * 早期 bring-up 时这里是 disabled，因为 CAMSS 与旧的相机服务
+		 * 一起会抢 DMA；现在相机在 M1 阶段只做控制总线，先打开。
+		 */
+		isp@ac04000 {{ status = "okay"; }};
 		video-codec@aa00000 {{ status = "okay"; }};
 		mmc@8804000 {{ status = "disabled"; }};
 		codec@7660000 {{
@@ -445,14 +450,14 @@ def build_miro_dtb(src_dtb: Path, out_dtb: Path, work_dir: Path) -> None:
 				dai-tdm-slot-rx-mask = <1 1>;
 			}};
 			cpu {{
-				sound-dai = <0x17b 0x28>;
+				sound-dai = <0x179 0x28>;
 				dai-tdm-slot-num = <2>;
 				dai-tdm-slot-width = <32>;
 				dai-tdm-slot-tx-mask = <1 1>;
 				dai-tdm-slot-rx-mask = <1 1>;
 			}};
 			platform {{
-				sound-dai = <0x17c>;
+				sound-dai = <0x17a>;
 			}};
 		}};
 	}};
