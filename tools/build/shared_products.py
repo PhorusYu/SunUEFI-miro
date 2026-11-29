@@ -160,7 +160,7 @@ def verify_firmware(root=ROOT, source_build=False):
     payloads, product = build_android_module.product_payload(folder)
     module = build_android_module.read_json(root / 'artifacts/android/manifest.json')
     filename = Path(module.get('zip', '')).name
-    if not filename.startswith('SunUEFI-Piano-') or not filename.endswith('.zip'):
+    if not filename.startswith(('SunUEFI-Miro-', 'SunUEFI-Piano-')) or not filename.endswith('.zip'):
         raise ValueError('Shared Android module filename is missing')
     package = root / 'artifacts/android' / filename
     if not package.is_file() or sha(package) != module.get('zip_sha256'):

@@ -6,11 +6,11 @@ import shutil
 def main():
     root = Path(__file__).resolve().parent.parent
     src = root / 'uefi/platforms/pianoPkg'
-    dst = root / 'uefi/platforms/pianoProbePkg'
+    dst = root / 'uefi/platforms/miroPkg'
     shutil.copytree(src, dst, dirs_exist_ok=True)
     for path in list(dst.rglob('*')):
         if path.is_file() and path.suffix in ('.py', '.dsc', '.fdf', '.inf', '.dec', '.c'):
-            path.write_text(path.read_text().replace('pianoPkg', 'pianoProbePkg').replace('piano.dsc', 'pianoProbe.dsc').replace('piano.fdf', 'pianoProbe.fdf'))
+            path.write_text(path.read_text().replace('pianoPkg', 'miroPkg').replace('piano.dsc', 'pianoProbe.dsc').replace('piano.fdf', 'pianoProbe.fdf'))
     for suffix in ('dsc', 'fdf', 'dec'):
         (dst / f'piano.{suffix}').rename(dst / f'pianoProbe.{suffix}')
     dsc = dst / 'pianoProbe.dsc'
@@ -31,7 +31,7 @@ def main():
     if needle not in value: raise SystemExit('Serial backend source changed')
     value = value.replace(needle,'  RamLogWrite (Buffer, NumberOfBytes);\n'+needle,1)
     code.write_text(value)
-    dsc.write_text(dsc.read_text()+'\n[LibraryClasses]\n  SerialPortLib|pianoProbePkg/Library/RamLogSerialPortLib/FrameBufferSerialPortLib.inf\n')
+    dsc.write_text(dsc.read_text()+'\n[LibraryClasses]\n  SerialPortLib|miroPkg/Library/RamLogSerialPortLib/FrameBufferSerialPortLib.inf\n')
     # The raw video shows ScmDxeCompat fails and TzDxeLA asserts before BDS.
     # This diagnostic needs only EnvDxeEnhanced among native binaries. Do not
     # bring up preboot secure applications or their unrelated dependencies.
@@ -59,8 +59,8 @@ def main():
     data = data.replace('  DEBUG ((DEBUG_WARN, "PIANO_STAGE0_CONSOLE_READY', '  PrintBootHandoff ();\n  DEBUG ((DEBUG_WARN, "PIANO_STAGE0_CONSOLE_READY')
     data = data.replace('  __asm__ volatile ("mrs %0, CurrentEL"', '  DEBUG ((DEBUG_WARN, "SUNUEFI_RAMLOG_BEGIN\\n"));\n  __asm__ volatile ("mrs %0, CurrentEL"')
     c.write_text(data)
-    shutil.copytree(dst, root / 'upstream/Mu-Silicium/Platforms/Xiaomi/pianoProbePkg', dirs_exist_ok=True)
-    print('Separate minimal pianoProbePkg prepared; previous pianoPkg remains unchanged')
+    shutil.copytree(dst, root / 'upstream/Mu-Silicium/Platforms/Xiaomi/miroPkg', dirs_exist_ok=True)
+    print('Separate minimal miroPkg prepared; previous pianoPkg remains unchanged')
 
 if __name__ == '__main__':
     main()
