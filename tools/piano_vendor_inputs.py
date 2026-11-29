@@ -13,7 +13,7 @@ import uuid
 from compose_piano_dtb import read_fdt
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGET = os.environ.get('SUNUEFI_TARGET', 'piano')
+TARGET = os.environ.get('SUNUEFI_TARGET', 'miro')
 if TARGET == 'miro':
     BUNDLE = 'vendor/miro'
     MANIFEST_SHA256 = 'da424b30b71fb15e720cf0f1bca352c4c83f7c78e15d5bda3dc418c52cbe8d0e'
