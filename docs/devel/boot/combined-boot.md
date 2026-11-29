@@ -4,7 +4,7 @@
 核心更新、无损还原和持久启动选择。原厂内核与格式兼容的自定义 GKI 都保留在原位，
 不从安装包替换 Android 内核。模块的安装和使用见 [Android 引导助手](android-module.md)。
 
-支持 Piano 的 BOOT v3／v4、raw AArch64 GKI 和 96 MiB active BOOT，
+支持 miro 的 BOOT v3／v4、raw AArch64 GKI 和 96 MiB active BOOT，
 保留已有 ramdisk 与 v4 GKI 签名段。入口和布局要求见[BOOT 识别与写入](android-module.md#boot-识别与写入)。工具不改变 Recovery、init_boot、
 vendor_boot、vbmeta、GPT 或非活动槽，也不自动重启／处理 OTA。
 

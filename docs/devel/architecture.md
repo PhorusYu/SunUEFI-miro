@@ -51,7 +51,7 @@ SunUEFI 提供与原厂 Bootloader 不同的 Fastboot 服务：
 
 | 服务 | 设备序列号 | 阶段 | 能力 |
 | --- | --- | --- | --- |
-| 原厂 Bootloader Fastboot | 平板真实序列号 | ABL 阶段 | 允许刷写与擦除分区 |
+| 原厂 Bootloader Fastboot | 手机真实序列号 | ABL 阶段 | 允许刷写与擦除分区 |
 | UEFI Fastboot | `SunUEFI-piano` | UEFI 运行期间 | 读日志、截图、只读读取分区；拒绝刷写和擦除 |
 
 详细命令见 [UEFI Fastboot](../user/fastboot.md)。

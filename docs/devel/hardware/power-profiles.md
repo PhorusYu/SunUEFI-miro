@@ -110,11 +110,11 @@ balanced    -> tuned=piano-balanced    p0=3532800 p6=4089600 boost=0 gpu=1100000
 GPU 下限全程保持 160000000。开机默认由 `piano-ppd.conf` 的
 `default=balanced` 决定。
 
-在同一台平板的 Gamescope 会话安装新版 Manager 后，`steamosctl` 能读取
+在同一台手机的 Gamescope 会话安装新版 Manager 后，`steamosctl` 能读取
 三档；从游戏侧切节能和性能、从 PowerProfiles 接口切回平衡，读回的上限
 与上表一致。重启 `tuned-ppd` 后，原游戏会话不需要重启即可继续切档。
 
-Debian KDE 在平板上从 SunUEFI 签名 APT 源升级 `piano-power-profiles` 后，
+Debian KDE 在手机上从 SunUEFI 签名 APT 源升级 `piano-power-profiles` 后，
 用 KDE 接口逐档切换，读回的 CPU、GPU 上限与上表一致。回退到软件源的前一版
 再升级，节能档和实际频率上限都保持不变。
 

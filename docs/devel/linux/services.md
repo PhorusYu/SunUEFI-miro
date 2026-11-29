@@ -1,7 +1,7 @@
 # Linux 服务源码地图
 
 
-平板上运行的硬件服务来自本仓库与固定版本的上游 `debian-piano`。修改服务时，要同时看 unit 的 `ExecStart` 和对应脚本的构建来源；设备上的 `/usr/lib/piano/` 是安装结果。
+手机上运行的硬件服务来自本仓库与固定版本的上游 `debian-piano`。修改服务时，要同时看 unit 的 `ExecStart` 和对应脚本的构建来源；设备上的 `/usr/lib/piano/` 是安装结果。
 
 | 要修改的内容 | 源码位置 | 安装位置或构建入口 |
 | --- | --- | --- |
@@ -41,7 +41,7 @@ uinput。BLE 尚未连接时继续等待；坐标和压感由内核融合，校�
 读取的 `nanosic/MCU_Upgrade.bin`，让发行版的 initramfs 生成工具在收录
 驱动时同时收录固件。成品及已配置 SunUEFI 软件源的系统可用
 `piano-firmware-keyboard` 安装固件。共用初装 initramfs 从同一固件清单取文件。
-Arch 系成品的 mkinitcpio 配置明确收录键盘模块，以便在没有连平板的构建机上生成 initramfs。
+Arch 系成品的 mkinitcpio 配置明确收录键盘模块，以便在没有连手机的构建机上生成 initramfs。
 驱动将代码加载到 MCU 的 RAM，不依赖桌面启动后重新初始化。
 
 Debian sid 使用发行版 UPower，不再重建旧版 daemon。签名源码中的
@@ -93,7 +93,7 @@ Debian 基础镜像从签名 APT 源安装 `piano-device-config`，SteamOS 和 N
 `./build.sh gdm --sysroot <Debian root>` 和
 `./build.sh pipewire --rootfs <发行版 root> --output <build 下的包目录>`。
 构建相机插件时用 `--libcamera-packages` 指定同一发行版的 libcamera 包目录，
-Nyarch 和 SteamOS 必须指定。这些命令需要 root，不访问平板。
+Nyarch 和 SteamOS 必须指定。这些命令需要 root，不访问手机。
 
 Debian 从签名 sid 源码重建 PipeWire 的同版包组，保留 Debian 原有拆包和依赖。
 相机没有可列出的控件时，WirePlumber 仍能连接视频节点；修正后的 V4L2 采集则由
@@ -111,7 +111,7 @@ Nyarch 和 SteamOS 各自重建完整的 PipeWire 拆包，使用对应发行版
 模块选择与缓冲管理见[相机接口](../hardware/camera-controls.md#帧时间戳与错误)。
 `patches/pipewire/<版本>/series.json` 记录来源和补丁摘要，构建输入变化会使旧包缓存失效。
 19 项格式测试串行运行，使用隔离的 GStreamer registry，
-不扫描系统插件；它们不替代平板上的相机、录屏和屏幕共享验证。
+不扫描系统插件；它们不替代手机上的相机、录屏和屏幕共享验证。
 
 SteamOS 从 `[sunuefi-steamos]` 安装匹配 Valve Abseil 的 `webrtc-audio-processing`。
 它保留原有 AEC3 库和开发接口，使原版 PipeWire 能加载回声消除插件；

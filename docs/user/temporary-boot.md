@@ -2,11 +2,11 @@
 
 用 `fastboot boot` 把 UEFI 载入内存试运行，不刷写 BOOT。下次开机仍走原有的启动方式。日常安装请用[引导助手](install-from-artifact.md)。
 
-临时加载不会安装 Linux。要启动已经装好的 Linux，平板里需要有 `sunuefi_esp` 和 `sunuefi_root`。临时的是 UEFI 本身：固件设置和进入 Linux 后保存的文件仍可写入磁盘。
+临时加载不会安装 Linux。要启动已经装好的 Linux，手机里需要有 `sunuefi_esp` 和 `sunuefi_root`。临时的是 UEFI 本身：固件设置和进入 Linux 后保存的文件仍可写入磁盘。
 
 ## 准备
 
-* 小米平板 8 Pro，Bootloader 已解锁，重要数据已备份。
+* 小米手机 8 Pro，Bootloader 已解锁，重要数据已备份。
 * 电脑装有 `adb` 和 `fastboot`，并有一根 USB-C 数据线。
 * `SunUEFI-UEFI-Fastboot.img`：按[下载说明](install-from-artifact.md#下载)获取 `SunUEFI-UEFI-Fastboot.zip` 并解压。也可以自己构建，输出在 `artifacts/product/`，见[构建手册](../devel/building.md)。
 
@@ -38,7 +38,7 @@ fastboot -s SunUEFI-piano getvar product     # 应返回 piano-sunuefi
 
 ## 3. 启动 Linux 或回到 Android
 
-平板里已经装有 Linux 时，请求从 ESP 启动：
+手机里已经装有 Linux 时，请求从 ESP 启动：
 
 ```sh
 fastboot -s SunUEFI-piano oem boot-stable

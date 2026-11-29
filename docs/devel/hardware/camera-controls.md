@@ -4,7 +4,7 @@
 
 SM8750 TFE980 的 PIX sink 接收四种排列的 RAW10 Bayer，source 和对应捕获节点只输出 NV12。RAW10 原始采集走 RDI，不能因 PIX 接收 Bayer 就把它公布为 RAW10 捕获设备。[格式补丁](../../../patches/linux/7.3/0423-LOCAL-camss-pix-capture-formats.patch)分别描述 sink 和捕获格式，并让 SM8750 sink 的默认值落在支持的格式中；不再共用包含 RAW10 和 NV12 的捕获枚举。
 
-NV12 捕获和裁切使用相同的尺寸步长：宽度为 16 的倍数，高度和裁切起点按完整色度样本对齐。缩放下限按 16 倍比例向上取偶数；后摄输入 4080×3060 时，平板读回的最小缩放尺寸为 256×192。DMA 基址和 PIX 行跨度按 TFE980 的 256 字节地址单位校验。
+NV12 捕获和裁切使用相同的尺寸步长：宽度为 16 的倍数，高度和裁切起点按完整色度样本对齐。缩放下限按 16 倍比例向上取偶数；后摄输入 4080×3060 时，手机读回的最小缩放尺寸为 256×192。DMA 基址和 PIX 行跨度按 TFE980 的 256 字节地址单位校验。
 
 ## 内核接口与 libcamera
 
@@ -12,7 +12,7 @@ NV12 捕获和裁切使用相同的尺寸步长：宽度为 16 的倍数，高�
 
 CAMSS 每个图像平面只向硬件写一个 DMA 基址。[缓冲区校验](../../../patches/linux/7.3/0443-LOCAL-media-camss-validate-capture-dma-ranges.patch)在写入前确认映射后的连续地址覆盖协商的 `sizeimage`。连续范围可以由相邻的多个 DMA 段组成，不要求整个缓冲区都连续；范围不足时，Videobuf2 解除映射，缓冲区不会交给硬件。
 SM8750 在传感器和接收链路启动成功后才提交捕获缓冲，再在帧边界开放 CSID
-端口。启动中途报错时，本次缓冲仍由 Videobuf2 持有。Piano 停流时先停止提交
+端口。启动中途报错时，本次缓冲仍由 Videobuf2 持有。miro 停流时先停止提交
 新地址，再用写入完成中断核对在途缓冲的地址。PIX 同时核对亮度和色度写入。
 确认后才停止该路 CSID 和写入单元，另一路可以继续采集。
 
@@ -22,7 +22,7 @@ SM8750 在传感器和接收链路启动成功后才提交捕获缓冲，再在�
 整机关机再开机才能恢复。采集和故障隔离期间，内核也阻止 kexec 和 kdump
 接管尚未确认可以交接的设备。
 
-在平板上直连前后摄捕获节点，两路 1920×1440 NV12 均完成 MMAP 和 DMA-BUF 采集及停流重开；后摄 4080×3060 RAW10 也完成采集和重开。
+在手机上直连前后摄捕获节点，两路 1920×1440 NV12 均完成 MMAP 和 DMA-BUF 采集及停流重开；后摄 4080×3060 RAW10 也完成采集和重开。
 
 ### 现有服务与标准替代
 
@@ -92,7 +92,7 @@ libcamera 在传感器模式确定后公布 `FrameDurationLimits`。后摄开流
 读回 V4L2 的垂直消隐；前摄采用驱动报告的固定帧间隔。GStreamer 的
 `libcamerasrc` 从应用要求和相机能力的交集选择帧率，没有指定时用模式默认值。
 
-Debian 平板从签名 APT 升级后，系统 GStreamer 插件实测后摄 4K、720p 均可在
+Debian 手机从签名 APT 升级后，系统 GStreamer 插件实测后摄 4K、720p 均可在
 30 和 60 fps 连续出帧。前摄 720p 只支持 30 fps：给出 60 和 30 两个备选档
 会选 30，只接受 60 时会拒绝，随后可重新开流。Plasma Camera 录制 4K30 时，
 后摄以 30 fps 采集，不再从 60 fps 抽帧。
@@ -113,13 +113,13 @@ PipeWire 回报 libcamera 实际配置的格式，并从同一条流取缓冲。
 因此不能先移除 `piano-camerad`、loopback 或控制 socket：否则应用会失去已处理的视频输出、3A 和现有拍照入口。WirePlumber 配置同时隐藏服务占用的 CAMSS 节点并禁用 libcamera monitor，避免两个路径争抢 sensor；标准替代完成并验证这些功能前，该配置仍需保留。
 
 `cam` 同时采集两路时，先配置并启动所有相机，再提交首批请求。
-平板后摄 4K60、前摄 3264×2448／30 fps 均用默认四个缓冲，从首个已采集帧起序号连续，
+手机后摄 4K60、前摄 3264×2448／30 fps 均用默认四个缓冲，从首个已采集帧起序号连续，
 中断后可重新打开。第一路启动后还没有提交缓冲的物理帧不交付给应用。
 独立应用通过 [CAMSS 分段启流](../../../patches/libcamera/0.8.0/0011-camss-split-pix-streamon.patch)
 保持已经开始的采集。`Camera::start()` 仍等到启动结果才返回，但耗时的
 `STREAMON` 由调用线程执行，libcamera 管理线程继续处理其他相机的缓冲。
 准备、收尾和失败清理仍在管理线程；设备已移除时不重新打开原视频路径。
-平板上用两个普通 PipeWire 客户端核对：后摄 4K60 采集中打开、关闭前摄，
+手机上用两个普通 PipeWire 客户端核对：后摄 4K60 采集中打开、关闭前摄，
 后摄连续收到 360 帧，相邻最大间隔 16.665 ms；前摄也收到 90 帧。
 
 在新刷的 Debian Denial 上，用 7.3.3 的现有驱动和 libcamera 的首缓冲
@@ -141,22 +141,22 @@ PipeWire 回报 libcamera 实际配置的格式，并从同一条流取缓冲。
 
 libcamera 的[传感器要求](https://github.com/libcamera-org/libcamera/blob/v0.8.0/Documentation/sensor_driver_requirements.rst)还要求 RAW sensor 提供 HBLANK、VBLANK、PIXEL_RATE，并把曝光表示为图像行。当前 OV32D40 不满足这一模型，不能重新填入已证明错误的 blanking 值来通过初始化。上游也没有这两颗 sensor 的增益 helper 和实测控件延迟，默认延迟不能代替逐模式测量。
 
-OV32D40 的[设备树 binding](../../../patches/linux/7.3/0424-LOCAL-media-ov32d40-binding.patch)使用通用 video-device、CSI-2 endpoint schema，描述现有四 lane D-PHY、19.2 MHz MCLK、三路电源、低有效 reset 和单个可选 power domain。binding 的 YAML 与例子通过 `dt_binding_check`；修正遗留布尔属性和无效空 `reg` 后，完整折叠 DT 中的 OV32D40 节点通过定向校验。原生 Piano skeleton 不包含完整相机节点，不能代替该检查。
+OV32D40 的[设备树 binding](../../../patches/linux/7.3/0424-LOCAL-media-ov32d40-binding.patch)使用通用 video-device、CSI-2 endpoint schema，描述现有四 lane D-PHY、19.2 MHz MCLK、三路电源、低有效 reset 和单个可选 power domain。binding 的 YAML 与例子通过 `dt_binding_check`；修正遗留布尔属性和无效空 `reg` 后，完整折叠 DT 中的 OV32D40 节点通过定向校验。原生 miro skeleton 不包含完整相机节点，不能代替该检查。
 
-SM8750 v7 的 [CAMSS binding](../../../patches/linux/7.3/0425-LOCAL-media-camss-bayer-clock-binding.patch)为普通板保留 21 项时钟。Piano 的 PIX 路径另用 Bayer、Bayer fast AHB 和 Bayer CAMNOC 时钟，以及 CAMNOC NRT AXI，共 31 项。[CSI PHY overlay](../../../linux/dts/piano-camera-csi2-phys.dtso)按原厂接线为两颗独立 PHY 描述各自的时钟和供电。CAMSS 在读取 VFE 寄存器前启用共用的 CPAS AHB 时钟，休眠时释放。
+SM8750 v7 的 [CAMSS binding](../../../patches/linux/7.3/0425-LOCAL-media-camss-bayer-clock-binding.patch)为普通板保留 21 项时钟。miro 的 PIX 路径另用 Bayer、Bayer fast AHB 和 Bayer CAMNOC 时钟，以及 CAMNOC NRT AXI，共 31 项。[CSI PHY overlay](../../../linux/dts/piano-camera-csi2-phys.dtso)按原厂接线为两颗独立 PHY 描述各自的时钟和供电。CAMSS 在读取 VFE 寄存器前启用共用的 CPAS AHB 时钟，休眠时释放。
 
 [带宽 overlay](../../../linux/dts/piano-camera-interconnects.dtso)配置两条采集路径，分别从 APPSS 到 CAMERA_CFG，以及从 CAMNOC_HF 到 EBI。运行时恢复启用两条路径，挂起时清零。设备树需要声明两条路径，驱动才会向对应 interconnect provider 设置带宽。
 
 完整 TFE980 的处理和片上总线时钟按 D-PHY 链路频率、活动 lane 数和输入像素位宽选档；
 缺少链路信息时保留原像素率估算，其他 VFE 不变。它不要求传感器用 CSI 吞吐冒充
-阵列像素率。平板后摄 4K60 单开时读到总线选 400 MHz（旧驱动为 300 MHz），
+阵列像素率。手机后摄 4K60 单开时读到总线选 400 MHz（旧驱动为 300 MHz），
 TFE 保持 360.28 MHz。前后摄并发采集也通过；这不等同于长时间有声录像验收。
 
 前后 sensor 的 `power-domains` 都指向 `CAM_CC_TITAN_TOP_GDSC`。公开相机 DTS 说明该引用用于保证 CAMBIST MCLK 分支工作，并非 sensor 本体位于片上电源域；I2C core 会在 probe 前附加该域，runtime PM 在 sensor 回调前后管理它。[sensor overlay](../../../linux/dts/piano-camera-sensors.dtso)也将 Titan 依赖描述在 MCLK 供应端：CAMBIST 在原有 MMCX、MX 之外附加 Titan，通用 clock runtime PM 按 prepare/unprepare 持有、释放这些域。对应 clock binding、例子和节点校验通过，但供应端独立工作仍需实机检查；验证 probe、停流和恢复前保留 sensor 引用。S5KJN1 schema 仍拒绝该旧引用，OV32D40 schema 允许它，不通过放宽前者掩盖迁移尚未完成。
 
 ### TFE980 公开资料与 metadata
 
-MiCode 的 [Piano camera-kernel](https://github.com/MiCode/vendor_qcom_opensource_camera-kernel/blob/piano-w-oss/drivers/cam_isp/isp_hw_mgr/isp_hw/vfe_hw/vfe17x/cam_tfe980.h)和 Qualcomm 官方 [camera-driver](https://github.com/qualcomm-linux/camera-driver/blob/camera-kernel.qclinux.0.0/camera/drivers/cam_isp/isp_hw_mgr/isp_hw/vfe_hw/vfe17x/cam_tfe980.h)都公开了 `cam_tfe980.h`，文件许可为 GPL-2.0-only。`tfe980_bus_hw_info` 描述统计 write master 10–18 的寄存器、格式和完成组；同一源码的 `cam_vfe_bus_ver3.c` 提供帧模式、stride、地址和 context 编程流程，可以作为统计 DMA 实现的依据。
+MiCode 的 [miro camera-kernel](https://github.com/MiCode/vendor_qcom_opensource_camera-kernel/blob/piano-w-oss/drivers/cam_isp/isp_hw_mgr/isp_hw/vfe_hw/vfe17x/cam_tfe980.h)和 Qualcomm 官方 [camera-driver](https://github.com/qualcomm-linux/camera-driver/blob/camera-kernel.qclinux.0.0/camera/drivers/cam_isp/isp_hw_mgr/isp_hw/vfe_hw/vfe17x/cam_tfe980.h)都公开了 `cam_tfe980.h`，文件许可为 GPL-2.0-only。`tfe980_bus_hw_info` 描述统计 write master 10–18 的寄存器、格式和完成组；同一源码的 `cam_vfe_bus_ver3.c` 提供帧模式、stride、地址和 context 编程流程，可以作为统计 DMA 实现的依据。
 
 | TFE980 输出 | write master | `cfg`／`image_addr` 偏移 | 传输格式 |
 | --- | --- | --- | --- |
@@ -248,15 +248,15 @@ SM8750 只公布同编号 CSID→VFE 链接，与 Gen4 的寄存器更新、帧�
 停流切换时只更新控件范围，新模式寄存器写入后才应用帧长和曝光。
 后摄曝光、增益或帧长写入失败后，驱动拒绝继续在线更新这些寄存器。
 重新开流时先重置传感器并应用当前控件，再发布新帧。
-平板从 4080×3060 停流切换至 3840×2160 后，连续采集 180 帧，
+手机从 4080×3060 停流切换至 3840×2160 后，连续采集 180 帧，
 CSID 时间戳测得 59.98 fps；这不包含编码、录音或全幅静态照片。
 
-后摄 8160×6120 保留全幅 Quad CFA 样本，经 RDI 采集、QPPG 转换和软件颜色处理输出 NV12。传感器的 10 fps 不等于软件输出速率：当前平板约 2.4 秒生成一张全幅图像，约 0.4 fps。工作内存约 953 MiB；转换线程处理期间丢弃新输入，不排队积压旧帧。后摄新模式使用同机原厂静态 ODM 寄存器表；来源记录在内核补丁中。19.2 MHz 输入时钟、857.6 MHz CSI 链路由共享设备树配置，旧 24 MHz 传感器表仍保留给使用该时钟的设备树。
+后摄 8160×6120 保留全幅 Quad CFA 样本，经 RDI 采集、QPPG 转换和软件颜色处理输出 NV12。传感器的 10 fps 不等于软件输出速率：当前手机约 2.4 秒生成一张全幅图像，约 0.4 fps。工作内存约 953 MiB；转换线程处理期间丢弃新输入，不排队积压旧帧。后摄新模式使用同机原厂静态 ODM 寄存器表；来源记录在内核补丁中。19.2 MHz 输入时钟、857.6 MHz CSI 链路由共享设备树配置，旧 24 MHz 传感器表仍保留给使用该时钟的设备树。
 
 输出可以小于传感器模式。宽度按 16 像素、高度按 2 像素对齐；普通模式的 ISP 先等比缩放，再居中裁切不同宽高比，不拉伸画面。后摄全幅先完成 Quad CFA 转换，再由 libyuv 居中裁切、缩放；不会放大较小的传感器模式冒充全幅。极小输出受 ISP 最大 16 倍缩小限制，会进一步裁切视野。60 fps 只公布给后摄 3840×2160 以内的输出，前后摄全尺寸模式均只公布 10 fps。
 
 前摄三张寄存器表与同机原厂静态配置一致，驱动通过 V4L2 pad 帧间隔报告标称 10／30 fps。
-平板用 CSID 硬件时间戳各测了 40 帧：两种 3264 宽模式帧周期为 33.3324 ms，
+手机用 CSID 硬件时间戳各测了 40 帧：两种 3264 宽模式帧周期为 33.3324 ms，
 6528×4896 为 99.9992 ms。测试使用 1920×1440 的 PIX 输出，确认了实际传感器节奏，
 未检查全幅照片输出或画质。
 
@@ -308,7 +308,7 @@ AE、AWB、AF 分别保存自动或手动状态。数值写入要求先把对应
 
 前摄时间接口使用原厂标称帧间隔除以原生 FLL，与 CamX 的积分时间关系一致。3264×2448、3264×1836 的计数周期为 `1e9 / 84600` 纳秒；500000 纳秒取最近合法的 42 个周期，约 496454 纳秒。全尺寸周期为 `1e9 / 25510` 纳秒，相同请求取 13 个周期，约 509604 纳秒。
 
-同芯片的[公开驱动](https://github.com/HelloVolla/android_kernel_modules_volla_mt6878/blob/bc3a2f54403e608257b3f0780002c8355578ce2b/mtkcam/imgsensor/src-v4l2/common/ov32d40_mipi_raw/ov32d40mipiraw_Sensor.c#L139-L159)按同一原生 HTS／FLL 和 100 MHz 计时。由此算得的 11.82／39.20 µs 与 Piano 上测得的帧周期相符；不同平台的输入时钟和 PLL 配置不能照搬。CSI 的传输跨度也不能证明原生计数对应多少图像行。没有校准依据的 ISO、Kelvin、物理焦距或对焦距离换算不对外提供。
+同芯片的[公开驱动](https://github.com/HelloVolla/android_kernel_modules_volla_mt6878/blob/bc3a2f54403e608257b3f0780002c8355578ce2b/mtkcam/imgsensor/src-v4l2/common/ov32d40_mipi_raw/ov32d40mipiraw_Sensor.c#L139-L159)按同一原生 HTS／FLL 和 100 MHz 计时。由此算得的 11.82／39.20 µs 与 miro 上测得的帧周期相符；不同平台的输入时钟和 PLL 配置不能照搬。CSI 的传输跨度也不能证明原生计数对应多少图像行。没有校准依据的 ISO、Kelvin、物理焦距或对焦距离换算不对外提供。
 
 控制 socket 为 `/run/piano-camerad/control.sock`，权限 `root:video 0660`。它没有额外守护进程，也不替代应用的 V4L2 格式协商。
 
@@ -341,7 +341,7 @@ Debian 的 Plasma Camera 直接使用 libcamera 读取实体相机。录像时�
 产品采用的 FFmpeg 版本共用[有效码流边界](../../../patches/ffmpeg/9.0.2/0008-v4l2m2m-bound-capture-payload.patch)
 和[编码缓冲保留](../../../patches/ffmpeg/9.0.2/0009-v4l2m2m-reserve-capture-buffers.patch)修复。
 当封装等待另一轨而持有编码包时，FFmpeg 复制压缩码流并立即归还稀缺的
-CAPTURE 缓冲，默认缓冲数不变。平板接真实麦克风录制 8 秒，最小补丁版送入
+CAPTURE 缓冲，默认缓冲数不变。手机接真实麦克风录制 8 秒，最小补丁版送入
 Iris 的 433 帧全部写入并解码，音视频时长约 8 秒，未再出现编码缓冲耗尽。
 现有应用经过 loopback 时仍会跳帧；加大共享队列也不能保证应用持有的帧不被写端复用。
 绕过 loopback、从 CAMSS PIX 直连 Iris 的同机测试，60 秒 MP4 实际解码出
@@ -367,14 +367,14 @@ libcamera `SensorTimestamp` 的语义是首行开始曝光、时钟为 `CLOCK_BO
 `libcamerasrc` 在没有 `SensorTimestamp` 时使用已完成缓冲的时间，避免减去管线
 起点时产生无效时间戳。后摄 3840×2160 经 GStreamer 和 Iris 录有声 MP4，
 在编码器和封装器之间保留压缩包队列，避免封装器等待音轨时占住相机缓冲。
-平板连续取到 3600 帧，录入的 3600 帧均可解码，视频最大帧间隔 16.833 ms，
+手机连续取到 3600 帧，录入的 3600 帧均可解码，视频最大帧间隔 16.833 ms，
 内置麦克风轨约 60 秒。相机应用的长时间 4K60 模式与同一声光事件的同步偏差另需验证。
 
 SOF/EOF 按既有双缓冲 FIFO 关联。标记缺失、不连续、接收端错误或无效换算会使该流持续返回 `V4L2_BUF_FLAG_ERROR`，直到重新开流。TFE 图像尺寸、CCIF 和约束错误另走 BUS 中断；处理错误与完成缓冲共用 `output_lock`，先检查错误再发布图像。只有活动的 write master 允许访问 BUS 寄存器，停止最后一条流时在关时钟前屏蔽、清除并读回中断配置。
 
 停流开始后，CAMSS 不再由完成中断提交缓冲。驱动等已经取走缓冲的
 VFE／CSID 中断处理完，再归还和清空队列，重开时不会用到上一次的槽位。
-平板前后摄均通过实际采集中退出和重新打开。这项修复只管软件队列，
+手机前后摄均通过实际采集中退出和重新打开。这项修复只管软件队列，
 不将中断处理结束视为硬件 DMA 已排空。
 见[停流修复](../../../patches/linux/7.3/0450-LOCAL-media-camss-serialize-buffer-completion.patch)。
 

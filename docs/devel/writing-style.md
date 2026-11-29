@@ -4,7 +4,7 @@
 
 ## 读者
 
-文档有三类读者：想在平板上用 Linux 的用户，想自己编译的开发者，想读懂实现的贡献者。写之前先想清楚这一页给谁看。`docs/user/` 给用户，`docs/devel/` 给开发者和贡献者。过程记录留在 Git 历史里。尽量不在 `docs/` 根目录新增文件。
+文档有三类读者：想在手机上用 Linux 的用户，想自己编译的开发者，想读懂实现的贡献者。写之前先想清楚这一页给谁看。`docs/user/` 给用户，`docs/devel/` 给开发者和贡献者。过程记录留在 Git 历史里。尽量不在 `docs/` 根目录新增文件。
 
 ## 写作规则
 
@@ -88,7 +88,7 @@
 
 改前：2026-10-08 已部署含 Recovery 优先选择器的 `build/boot-repack-recovery-20261008/roundtrip-wrapped.img`，普通 Android 启动完成。Android 原生保存 Linux target2/sequence1 后正常重启，已通过 SSH 确认 g086 Linux、`/dev/sda36` ext4 rw 根和 GDM/ADSP/sensors active。
 
-改后：在 Android 里保存 Linux 路线并重启后，平板进入了内部存储上的 Linux。通过 SSH 确认根文件系统是可读写的 ext4，GDM、ADSP 和传感器服务都在运行。
+改后：在 Android 里保存 Linux 路线并重启后，手机进入了内部存储上的 Linux。通过 SSH 确认根文件系统是可读写的 ext4，GDM、ADSP 和传感器服务都在运行。
 
 ### 说明一个启动参数
 

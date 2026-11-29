@@ -1,6 +1,6 @@
 # 自动亮度与原厂策略
 
-GNOME 电源管理器按 Piano 的环境光门限和相对亮度曲线调光，保留用户手动选择的亮度，不修改 SensorProxy 的照度读数。显示关闭后停止调光，唤醒时恢复保存的亮度，再处理新的环境光。
+GNOME 电源管理器按 miro 的环境光门限和相对亮度曲线调光，保留用户手动选择的亮度，不修改 SensorProxy 的照度读数。显示关闭后停止调光，唤醒时恢复保存的亮度，再处理新的环境光。
 
 ## 原厂配置与来源
 
@@ -26,7 +26,7 @@ GNOME 电源管理器按 Piano 的环境光门限和相对亮度曲线调光，�
 
 [GSD 48.1 上游实现](https://github.com/GNOME/gnome-settings-daemon/blob/48.1/plugins/power/gsd-power-manager.c#L2833)将亮度百分比按 lux 线性缩放。照度从 197 降到 7 lux 时，60% 会变为约 2%；而原厂目标亮度仅从 113.7 降到 24 nit，直接按照度比例计算会过度变暗。
 
-Piano 策略先用三条门限确定已接受的照度，再取得目标亮度 `N(lux)`。用户在 `L0` lux 下选择 `P0` 百分比后，后续目标为：
+miro 策略先用三条门限确定已接受的照度，再取得目标亮度 `N(lux)`。用户在 `L0` lux 下选择 `P0` 百分比后，后续目标为：
 
 ```text
 P(lux) = clamp(P0 + K × ln(N(lux) / N(L0)), 0, 100)
@@ -42,7 +42,7 @@ K = 100 / ((2047 - 20) × ln(1.003040572))
 
 ## 桌面与构建接入
 
-只在设备树包含 `xiaomi,piano` 且 SensorProxy 单位为 `lux` 时选择 Piano 曲线。其他设备、其他单位或缺配置时保留上游映射。配置和程序都安装在标准 GSD 软件包里，不增加调光服务。
+只在设备树包含 `xiaomi,piano` 且 SensorProxy 单位为 `lux` 时选择 miro 曲线。其他设备、其他单位或缺配置时保留上游映射。配置和程序都安装在标准 GSD 软件包里，不增加调光服务。
 
 Debian sid 和 Nyarch 共用 GSD 51 的标准 Shell brightness API，保留 Shell 的用户亮度偏移，由 GSD 输出相对自动亮度目标；同时包含键盘背光热插拔刷新和[启动时锁屏状态同步](power-button.md#默认设置)。共享系列覆盖 51.0 和 51.1。Debian 包在签名 APT 所选源码版本后追加 `+sunuefi1`；Nyarch 保留目标 pacman 仓库的上游版本，pkgrel 后追加 `.1`。
 

@@ -35,7 +35,7 @@ DPU 曾经用一次卡住的色彩 DMA 否决整个系统挂起（`-EBUSY`），
 
 板级设备树用 SM8750 主线的 `qcom,rpmh-stats` 描述固件的睡眠计数区。
 Linux 的 `qcom_stats` 从 `/sys/kernel/debug/qcom_stats/` 提供 `aosd`、
-`cxsd`、`ddr` 和各子系统的进入次数与累计驻留时间。平板冷启动已读到
+`cxsd`、`ddr` 和各子系统的进入次数与累计驻留时间。手机冷启动已读到
 计数和 DDR 频点记录；这些统计需要在拔线前后对照，单次读数不代表
 进入深睡或达到原厂待机时间。
 
@@ -69,7 +69,7 @@ PMK8550 的 RTC 是持续运行的秒计数器，Android 用独立的持久化�
 固件文件缺失、无效或无法分配页时跳过交接；保护的计数器缺少有效偏移时跳过
 HCTOSYS，保留相对闹钟，不把 1970 年计数当作系统日期。
 
-Piano 内核启用 `RTC_HCTOSYS`，仍关闭 `RTC_SYSTOHC`；NVMEM 提供者没有写回
+miro 内核启用 `RTC_HCTOSYS`，仍关闭 `RTC_SYSTOHC`；NVMEM 提供者没有写回
 回调。Linux 不改 PMIC 原始日期，也不把时间写回 Android 的 `ats_2`。
 如果 Android 尚未保存偏移，联网校时仍可设置 Linux 系统时间。
 

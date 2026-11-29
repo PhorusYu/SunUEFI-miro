@@ -1,6 +1,6 @@
 # 构建手册
 
-在电脑或 CI 上用 `./build.sh` 构建 UEFI 镜像、Android 引导助手和各发行版的系统镜像。所有构建都只在本机和容器里进行，不会向连接的平板写入。
+在电脑或 CI 上用 `./build.sh` 构建 UEFI 镜像、Android 引导助手和各发行版的系统镜像。所有构建都只在本机和容器里进行，不会向连接的手机写入。
 
 ## 环境要求
 
@@ -53,7 +53,7 @@ docker run --rm -v "$PWD:/workspace" -w /workspace sunuefi-builder bash -euc '
 
 `./build.sh uefi` 使用 `vendor/piano` 的板级输入和 `patches/firmware`，输出 `artifacts/product/PianoUEFI-product.img` 和 `manifest.json`。完整 UEFI 构建还需要本地提取的原厂材料，见[本地输入](local-inputs.md)。
 
-`./build.sh module` 读取刚构建的产品，编译前置选择器和六个静态 ARM64 工具，生成 `artifacts/android/SunUEFI-Piano-版本.zip`、`manifest.json` 和 `SHA256SUMS`。它不需要平板、原厂 BOOT 或私有采集目录，Android 内核在模块安装时从设备当前 BOOT 提取。默认从经过签名校验的 Debian ARM64 软件包准备编译用的 sysroot，不执行其中的 ARM64 程序。输入和安装行为见 [Android 引导助手](boot/android-module.md)。
+`./build.sh module` 读取刚构建的产品，编译前置选择器和六个静态 ARM64 工具，生成 `artifacts/android/SunUEFI-Piano-版本.zip`、`manifest.json` 和 `SHA256SUMS`。它不需要手机、原厂 BOOT 或私有采集目录，Android 内核在模块安装时从设备当前 BOOT 提取。默认从经过签名校验的 Debian ARM64 软件包准备编译用的 sysroot，不执行其中的 ARM64 程序。输入和安装行为见 [Android 引导助手](boot/android-module.md)。
 
 合体 BOOT 的底层工具单独提供：
 
@@ -76,7 +76,7 @@ docker run --rm -v "$PWD:/workspace" -w /workspace sunuefi-builder bash -euc '
 
 源码是 `linux/bsp/topology/miro.m4`，默认输出 `build/miro-audio/Xiaomi Redmi K80 Pro-tplg.bin`。可用 `--output /path/to/file.bin` 更改输出位置。命令只构建拓扑；手机使用的固件路径为 `/lib/firmware/qcom/sm8750/Xiaomi Redmi K80 Pro-tplg.bin`，对应 UCM2 配置在 `linux/bsp/common/usr/share/alsa/ucm2/Qualcomm/sm8750/Xiaomi-Redmi-K80-Pro/`。
 
-下面的多发行版完整系统流程沿用 Piano 构建配置，不能直接作为 miro 安装步骤。
+下面的多发行版完整系统流程沿用 miro 构建配置，不能直接作为 miro 安装步骤。
 
 ## 完整系统
 
@@ -247,7 +247,7 @@ python3 tools/package_sparse_images.py --bundle artifacts/release --output artif
 Arch Denial 使用 `./build.sh arch-denial-rootfs`，路径换成 `arch-denial-piano`；
 SteamOS 使用 `./build.sh steamos-rootfs`，路径换成 `steamos-piano`。Nyarch 从
 Arch Linux ARM 基础系统开始，通过签名仓库安装软件包，再构建 Nyarch 应用和
-Piano 的原生硬件包，源码和扩展选择在 `config/nyarch.json`。
+miro 的原生硬件包，源码和扩展选择在 `config/nyarch.json`。
 
 构建 Nyarch 和 Arch Denial 时，从 `config/nyarch.json` 指定的同一个 Arch Linux ARM
 镜像取索引和软件包，避免从一个镜像拿索引，再去另一个镜像找对应的包。
@@ -258,10 +258,10 @@ Debian 从 [Denial 签名源](https://github.com/denialwm/denial/blob/main/docs/
 获取匹配的原版 Flutter Engine，系统依赖仍用 sid。Arch 的 `[sunuefi]`
 在同一份索引里提供合成器、可选插件管理器和字节不变的原版 Engine；
 更新这组包时按同一版核对，避免新版 Engine 先于合成器升级。
-SDDM 加载 Denial 原版 Wayland 会话，默认使用触控布局。Piano 的显示控制器
+SDDM 加载 Denial 原版 Wayland 会话，默认使用触控布局。miro 的显示控制器
 和 Adreno GPU 是不同的 DRM 设备；用 Denial 自带的 `DENIAL_RENDER_DEVICE`
 指向 GPU 的稳定 udev 路径，内屏输出仍由显示控制器负责。相机和其他硬件继续
-用 Piano 的标准驱动和发行版软件包。独立的本地 rootfs 构建仍可使用上游包。
+用 miro 的标准驱动和发行版软件包。独立的本地 rootfs 构建仍可使用上游包。
 
 两版默认使用 Thunar、foot 和 Chromium，随发行版安装文件传输、拼音、
 剪贴板、mpv 和 imv。文件关联用标准 XDG 设置，Thunar 通过 GVfs 访问
@@ -330,7 +330,7 @@ Debian 用 `apt install ./路径.deb`，Arch 和 SteamOS 用
 
 CPU 型号由 `linux/dts/piano-cpu-model.dtso` 给八个 CPU 节点加标准 `model` 属性，内核补丁把它输出为 `/proc/cpuinfo` 的 `model name`，让 GNOME 显示 Snapdragon 8 Elite。MIDR、核心拓扑、时钟和板型号保持原值。
 
-`./build.sh gsd --sysroot 已完成的基础根目录` 在独立副本里编译带 Piano 自动亮度策略的 gnome-settings-daemon，使用原厂 lux 阈值和延迟，不修改传感器读数，由 APT 安装。默认的 `release-rootfs` 会自动完成这一步，策略只匹配 `xiaomi,piano` 板级标识。
+`./build.sh gsd --sysroot 已完成的基础根目录` 在独立副本里编译带 miro 自动亮度策略的 gnome-settings-daemon，使用原厂 lux 阈值和延迟，不修改传感器读数，由 APT 安装。默认的 `release-rootfs` 会自动完成这一步，策略只匹配 `xiaomi,piano` 板级标识。
 
 `./build.sh mutter` 从签名 sid 索引选择 Mutter 源码，与 Nyarch 共用空 Gamma 曲线恢复和已取消触摸 grab 两项修复；无 EDID 的标准 sRGB fallback 已由发行版提供，不再重复打补丁。标准颜色服务和用户配置保持不变。来源与补丁见 [Mutter 适配说明](../../linux/desktops/gnome/patches/mutter/README.md)。
 单独构建时使用了其他输出目录，可通过 `release-rootfs --mutter-dir 输出目录/runtime` 选择；组装前会检查源码、补丁和软件包摘要。
@@ -425,15 +425,15 @@ Debian 复用 initramfs-tools 和 systemd-boot 提供的内核、initramfs 钩�
 APT 也会先配置匹配的设备树与 `piano-boot-config`，再生成启动文件。
 Debian 可能在挂载根之前加载数字信号处理器（DSP）驱动。`piano-boot-config` 的
 initramfs 钩子会带上已安装的 ADSP、CDSP 固件头和分段，升级引导配置也会触发
-initramfs 重建。平板已确认两颗 DSP 在冷启动时自动运行，Type-C 和 USB 网络随之上线，
+initramfs 重建。手机已确认两颗 DSP 在冷启动时自动运行，Type-C 和 USB 网络随之上线，
 保留的旧启动项不受这次重建影响。
 
 Arch 由 pacman 事务调用 `kernel-install`，复用官方 `50-mkinitcpio.install`，
 并按 [ArchWiki 的 kernel-install 配置](https://wiki.archlinux.org/title/Kernel-install)
 屏蔽 preset 模式的两条 mkinitcpio 事务钩子，避免重复生成。
 固件、initramfs 工具及相关启动组件更新时，事务钩子重建所有已安装内核的启动文件。
-SteamOS 的 Frame 存储分组、恢复、ADB 和固件钩子不适用这台平板；
-Piano 的 mkinitcpio 配置只跳过这些钩子，保留系统及用户配置的其他钩子。
+SteamOS 的 Frame 存储分组、恢复、ADB 和固件钩子不适用这台手机；
+miro 的 mkinitcpio 配置只跳过这些钩子，保留系统及用户配置的其他钩子。
 
 systemd-boot 本身由发行版提供。成品启用 systemd 的 `systemd-boot-update.service`，
 用软件包里的 EFI 文件更新启动分区上的副本，不需要写固件变量。`piano-boot-config`
@@ -448,7 +448,7 @@ Debian 把 ESP 挂在 `/boot/efi`，APT 管理的内核文件仍留在根文件�
 查看 ESP，用 `bootctl --print-boot-path` 查看 `kernel-install` 写启动文件的位置。
 没有独立的 XBOOTLDR 分区时，两者通常相同。
 
-安装 Piano 内核时，`piano-boot-config` 在 initramfs／UKI 已生成、systemd 写入前
+安装 miro 内核时，`piano-boot-config` 在 initramfs／UKI 已生成、systemd 写入前
 检查启动分区能否容纳新文件。在 FAT 上更新同一个入口时，只预留文件增长所需
 的空间；安装另一个版本仍要容纳完整的新入口。如果空间不足，安装会先停止并提示
 从包管理器卸载不用的旧内核，不会为了给新版本腾空间而删除已有入口。
@@ -470,7 +470,7 @@ Arch 系运行 `sudo kernel-install add-all`；Debian 的内核文件在 `/boot`
 仍可从菜单选择旧入口，也可改用自己的启动参数、名称和更新方式。
 
 成功安装新启动项以后，启动分区保留最新内核和一份回退内核；连续升级但还没重启时，
-优先把正在运行的版本留作回退。通过 systemd 的 `bootctl` 移除更早的 Piano 启动项及
+优先把正在运行的版本留作回退。通过 systemd 的 `bootctl` 移除更早的 miro 启动项及
 不再被引用的文件，不改其他系统的引导。Debian 和 Arch 的设备内核都按 release 使用
 不同包名，旧版本的模块和 DTB 仍由包管理器管理；需要回退时，在 systemd-boot 菜单选旧版。
 相机 `v4l2loopback` 模块也按 release 并存，由内核元包安装匹配版本并交给
@@ -563,12 +563,12 @@ GitHub Actions 的 **Build products** 先做[主机检查](testing.md#ci-检查)
 
 `installer` 只在电脑上整理文件。它把 `install_piano.py`、启动脚本 `install.sh` 和 `install.cmd`、`INSTALL.md`、校验记录复制到一个新目录，`--bundle artifacts/release` 会把磁盘镜像一并放进 `bundle/`，`--product` 则只放 UEFI 镜像。目录必须是新的，已有的目录会被拒绝。
 
-`install` 才会连接平板，由 `tools/install_piano.py` 提供三个操作：
+`install` 才会连接手机，由 `tools/install_piano.py` 提供三个操作：
 
 | 操作 | 作用 |
 | --- | --- |
-| `inspect` | 只读检查平板的分区表（默认） |
-| `plan` | 检查平板和镜像，生成安装计划 |
+| `inspect` | 只读检查手机的分区表（默认） |
+| `plan` | 检查手机和镜像，生成安装计划 |
 | `apply --plan 计划.json --bundle 镜像目录 --execute` | 更新已有的 `sunuefi_esp` 和 `sunuefi_root`，并读回校验 |
 
 命令行安装器只更新已有的独立分区，首次分区在引导助手里完成。不带 `--execute` 时不会写入任何内容。

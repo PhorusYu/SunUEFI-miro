@@ -4,7 +4,7 @@
 
 内核上报电源键 `KEY_POWER` 和保护套开关 `SW_LID`，并负责面板恢复和系统唤醒。发行版的 udev 给按键和开关标记 `power-switch`，logind 读取这些事件。GNOME 会话开启时，电源键动作由 GNOME 设置中的「电源」选项决定；没有桌面接管时使用 logind 的配置。合盖动作也遵循发行版的策略，包括外接显示器和应用阻止挂起的情况。
 
-GNOME 使用 `systemd-hostnamed` 报告的设备类型区分平板和虚拟机。产品保留标准 `CHASSIS=tablet` 设置，不用定制的长按关机菜单或单独的背光控制。
+GNOME 使用 `systemd-hostnamed` 报告的设备类型区分手机和虚拟机。产品保留标准 `CHASSIS=tablet` 设置，不用定制的长按关机菜单或单独的背光控制。
 
 ## 默认设置
 

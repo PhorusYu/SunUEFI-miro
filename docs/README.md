@@ -9,7 +9,7 @@
 | [快速上手](user/getting-started.md) | 第一次安装的完整路线 |
 | [安装指南](user/install-from-artifact.md) | 在引导助手里分区、安装镜像、选择系统 |
 | [电脑安装](user/install-from-computer.md) | 用电脑上的安装器更新已有分区 |
-| [临时启动](user/temporary-boot.md) | 不改动平板，用 `fastboot boot` 试运行 UEFI |
+| [临时启动](user/temporary-boot.md) | 不改动手机，用 `fastboot boot` 试运行 UEFI |
 | [故障恢复](user/recovery.md) | 回到 Android，处理启动失败 |
 | [UEFI Fastboot](user/fastboot.md) | 读日志、截图、只读读取分区 |
 | [已知问题](user/known-issues.md) | 现有限制和绕过办法 |

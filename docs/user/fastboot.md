@@ -6,7 +6,7 @@ UEFI Fastboot 是 SunUEFI 运行期间在后台提供的 USB Fastboot 服务，�
 
 | 名称 | 设备序列号 | 什么时候出现 | 刷写 |
 | --- | --- | --- | --- |
-| 原厂 Bootloader Fastboot | 平板真实序列号 | `adb reboot bootloader` | 可以 |
+| 原厂 Bootloader Fastboot | 手机真实序列号 | `adb reboot bootloader` | 可以 |
 | UEFI Fastboot | `SunUEFI-piano` | SunUEFI 运行期间 | 可以，按精确分区名操作 |
 | Linux 的 USB 网络 / SSH | 无 | Linux 启动之后 | 不适用 |
 
@@ -14,7 +14,7 @@ UEFI Fastboot 是 SunUEFI 运行期间在后台提供的 USB Fastboot 服务，�
 
 启动失败时，只要 USB 连接仍正常，错误提示页会保留状态、日志和截图命令。
 `reboot` 或 `continue` 请求重启，固件先保存设置、完成存储写入并安全关闭外设。
-`OKAY` 表示请求已收到。若平板停在错误页，长按电源重启，在早期选择页按音量上
+`OKAY` 表示请求已收到。若手机停在错误页，长按电源重启，在早期选择页按音量上
 返回 Android。
 
 USB 口插着 OTG 转接头和键盘、U 盘等设备时，这个口给这些设备使用，UEFI Fastboot 不在线。拔下设备、接回电脑后恢复。

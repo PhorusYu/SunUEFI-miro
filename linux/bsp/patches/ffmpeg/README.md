@@ -31,4 +31,4 @@ The series share the patch for the H.264 `-level:v` option. Use the integer
 level value, such as `52` for Level 5.2. If omitted, the driver keeps its
 default; if rejected, the encoder reports the error. For actual Iris
 results and the remaining 4K60 checks, see the
-[codec development notes](../../../../docs/devel/hardware/video-codec.md).
+codec development notes.
