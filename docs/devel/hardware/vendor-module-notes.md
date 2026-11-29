@@ -107,3 +107,68 @@ qcom-memlat                                     内存延迟监控，会更新 D
 第一步应当是**只读、不改行为**的：把 CPUSS LPM 计数器读出来，确认 s2idle 期间
 C4 是否增长。如果不增长，问题在 CPU idle 层；如果增长了而功耗仍高，问题在
 CX/DDR 相关的投票。
+
+## 那两个 0 是怎么来的：RPMh stats 的 ABI 版本
+
+之前测到挂起 182 秒后 `aosd`、`cxsd`、`ddr` 三个计数仍是 0，一度以为 SoC 完全没进
+低功耗。对着厂商设备树看，问题出在 ABI 版本上：
+
+```dts
+/* 厂商 */
+ram@c3f0000 {
+    compatible = "qcom,rpmh-stats-v4";
+    reg = <0xc3f0000 0x400>;
+    qcom,qmp = <&aoss_qmp>;
+    ss-name = "modem", "adsp", "adsp_island", "cdsp", "apss";
+};
+
+/* 我们（sm8750.dtsi:4352） */
+compatible = "qcom,rpmh-stats";
+reg = <0x0 0xc3f0000 0x0 0x400>;
+qcom,qmp = <&aoss_qmp>;
+```
+
+主线的 `qcom_stats` 驱动只匹配 `qcom,rpmh-stats` 与 `sdm845-rpmh-stats`，没有 v4。
+节点能 probe，但读的是旧版布局，SM8750 固件按 v4 填数据，于是读出来全是 0。
+换句话说：**计数为 0 不能证明没睡，只说明读的位置不对**。
+
+要真正判断有没有进低功耗，得换一个不依赖 RPMh ABI 的来源。
+
+## CPUSS LPM 计数器：可以直接读
+
+厂商设备树里还有一块独立的统计寄存器：
+
+```dts
+cpuss-sleep-stats@17850000 {
+    compatible = "qcom,cpuss-sleep-stats-v4";
+    reg = <0x17850000 0x4000>;
+    reg-names = "base";
+};
+```
+
+原厂 Android 上这块是活的（`/sys/kernel/debug/qcom_cpuss_sleep_stats/`）：
+
+```
+CL0_CL5_Count       30772        小核集群进 CL5 的次数
+CL0_CL5_Residency   32670993871  ≈ 32.7 秒
+CL1_CL5_Count       28815
+CL1_CL5_Residency   129730870013 ≈ 129.7 秒
+SS3_Count           24064
+SS3_Residency       30665857908  ≈ 30.7 秒
+```
+
+CL5 就是集群电源塌陷。硬件完全支持，Android 上在正常进出。
+
+我们的内核没有驱动这块，但 `CONFIG_STRICT_DEVMEM` 没开，`/dev/mem` 能直接读物理
+地址。所以 `tools/debug/cpuss-lpm.py` 的做法是：挂起前后各 dump 一次 0x17850000
+起始的 16 KiB，比较哪些 32 位字在动。
+
+判读方式：
+
+| 现象 | 结论 |
+| --- | --- |
+| CL5 计数增长、功耗仍高 | CPU 侧已塌陷，问题在 CX/DDR 投票 |
+| CL5 计数不动 | 卡在 CPU idle 层（PSCI OSI 状态或 QoS 约束） |
+| 整块读出来全 0 | 地址不对或该块被固件关闭，需要换用 RPMh v4 路径 |
+
+这是只读操作，不改任何行为。
