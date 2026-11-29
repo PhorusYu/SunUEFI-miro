@@ -11,8 +11,8 @@
  "kernel_version": "7.3.3",
  "base_commit": "d50d994bffa3c7c6db2d8bc4c5f0c55e3f46b0cd",
  "base_tree": "a3d0b8db615452e89f37be4454c80262c06ecc99",
- "target_tree": "e08cdb7d7004e4d7712f837e001fbcb140210865",
- "original_target_commit": "4fa107def5f72a6f31720c07997bb8695be3fad7",
+ "target_tree": "2d5f64d88f41770024abf4ddf04aac10e441f067",
+ "original_target_commit": "0e1aaf3de5e664d870cdfc4a311ceb01a763346d",
  "source_url": "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git",
  "patches": [
   {
@@ -3872,7 +3872,8 @@
    },
    "original_commit": "30fff03b90846d17a55d9658608988539c64ea4d",
    "original_parent": "4fa107def5f72a6f31720c07997bb8695be3fad7",
-   "tree": "205d65252630dd58576fba41c45e889d5f4ca86f"
+   "tree": "205d65252630dd58576fba41c45e889d5f4ca86f",
+   "committer_date": "2026-11-28T23:51:54+08:00"
   },
   {
    "file": "0466-LOCAL-drm-msm-expose-gpu-busy-percentage-and-temperature.patch",
@@ -3884,7 +3885,8 @@
    },
    "original_commit": "86398e2abf89d790729377f34c43a001c5765d16",
    "original_parent": "30fff03b90846d17a55d9658608988539c64ea4d",
-   "tree": "fad2481bdcbf9f8e2438b13e6ca31ba74b3d0d1e"
+   "tree": "fad2481bdcbf9f8e2438b13e6ca31ba74b3d0d1e",
+   "committer_date": "2026-11-28T23:51:54+08:00"
   },
   {
    "file": "0467-LOCAL-drm-panel-novatek-nt37801-add-xiaomi-o11u-support.patch",
@@ -3896,7 +3898,8 @@
    },
    "original_commit": "f4ce4fc77884da53e7da6d060264916746e9a044",
    "original_parent": "86398e2abf89d790729377f34c43a001c5765d16",
-   "tree": "a0ada4a73ac9156fe2e1c6e2210ff061a47d09db"
+   "tree": "a0ada4a73ac9156fe2e1c6e2210ff061a47d09db",
+   "committer_date": "2026-11-28T23:51:54+08:00"
   },
   {
    "file": "0468-LOCAL-drm-msm-dpu-skip-colour-processing-setup-while-the-crtc-is-inactive.patch",
@@ -3908,7 +3911,8 @@
    },
    "original_commit": "d4d73f4f99c6be7f09a260985c46749f2e19449a",
    "original_parent": "f4ce4fc77884da53e7da6d060264916746e9a044",
-   "tree": "9147e520b3a174cb7ba12f62a95ce53d1a2b4dbf"
+   "tree": "9147e520b3a174cb7ba12f62a95ce53d1a2b4dbf",
+   "committer_date": "2026-11-28T23:51:54+08:00"
   },
   {
    "file": "0469-LOCAL-input-focaltech-ft3683-spi-add-the-o11u-touchscreen-controller.patch",
@@ -3920,7 +3924,8 @@
    },
    "original_commit": "c25288c0616a22dae5b5b79ba978b11af3790729",
    "original_parent": "d4d73f4f99c6be7f09a260985c46749f2e19449a",
-   "tree": "bc5f3fc5606369e3d93aad472e2931296e705086"
+   "tree": "bc5f3fc5606369e3d93aad472e2931296e705086",
+   "committer_date": "2026-11-28T23:51:54+08:00"
   },
   {
    "file": "0470-LOCAL-power-supply-supply-add-the-miro-mca-charger-driver.patch",
@@ -3932,7 +3937,8 @@
    },
    "original_commit": "9f99325cc095aa7298ac23f3c63085768ad1d0df",
    "original_parent": "c25288c0616a22dae5b5b79ba978b11af3790729",
-   "tree": "6dfc4d675c73aa639e0949f060a8a5e17a0e87ce"
+   "tree": "6dfc4d675c73aa639e0949f060a8a5e17a0e87ce",
+   "committer_date": "2026-11-28T23:51:54+08:00"
   },
   {
    "file": "0471-LOCAL-asoc-add-the-tfa9865-speaker-amplifier-and-the-miro-machine-wiring.patch",
@@ -3944,7 +3950,8 @@
    },
    "original_commit": "d9841b31ee76e10a4424195fe5e172861bf223ca",
    "original_parent": "9f99325cc095aa7298ac23f3c63085768ad1d0df",
-   "tree": "1976b82cf99d4d9e57cce17b07d0b02ee91ac838"
+   "tree": "1976b82cf99d4d9e57cce17b07d0b02ee91ac838",
+   "committer_date": "2026-11-28T23:51:54+08:00"
   },
   {
    "file": "0472-LOCAL-soc-qcom-llcc-fix-sm8750-settings.patch",
@@ -3956,7 +3963,8 @@
    },
    "original_commit": "270a470d4374b2d9b77b962b9881ee457a1771f9",
    "original_parent": "d9841b31ee76e10a4424195fe5e172861bf223ca",
-   "tree": "53ed00fa00870ed534afd12517f9d65795824011"
+   "tree": "53ed00fa00870ed534afd12517f9d65795824011",
+   "committer_date": "2026-11-29T02:40:39+08:00"
   },
   {
    "file": "0473-LOCAL-arm64-dts-qcom-sm8750-oem-vm-carveouts.patch",
@@ -3968,7 +3976,8 @@
    },
    "original_commit": "8d77d1aaf09ba17d1c282a4df97c470f9c94e5c3",
    "original_parent": "270a470d4374b2d9b77b962b9881ee457a1771f9",
-   "tree": "97bc8f0a542704cd79c77a432b9850b0b553835d"
+   "tree": "97bc8f0a542704cd79c77a432b9850b0b553835d",
+   "committer_date": "2026-11-29T02:55:36+08:00"
   },
   {
    "file": "0474-LOCAL-mfd-qcom-spmi-pmic-add-pmd802x.patch",
@@ -3978,9 +3987,10 @@
     "url": "https://github.com/blu-sharky/linux-piano",
     "drop_when": "The selected kernel identifies a PMIC die that has no PMIC_TYPE register from its binding, and the board device tree names the sid 4 part pmd802x."
    },
-   "original_commit": "0eea2c8d28de6beb5270a588c51df659fb70f9eb",
-   "original_parent": "1d37a357e0420e6fc88d95541daf7784c663833f",
-   "tree": "e8ee355dfc63c7d5534db44198de60c2d3b9681f"
+   "original_commit": "1d37a357e0420e6fc88d95541daf7784c663833f",
+   "original_parent": "8d77d1aaf09ba17d1c282a4df97c470f9c94e5c3",
+   "tree": "a59b060773023bcd00b22c52d679f1c41afe0a6a",
+   "committer_date": "2026-11-29T03:01:00+08:00"
   },
   {
    "file": "0475-LOCAL-arm64-dts-qcom-sm8750-piano-pmd802x.patch",
@@ -3990,9 +4000,10 @@
     "url": "https://github.com/blu-sharky/linux-piano",
     "drop_when": "The selected kernel identifies a PMIC die that has no PMIC_TYPE register from its binding, and the board device tree names the sid 4 part pmd802x."
    },
-   "original_commit": "0eea2c8d28de6beb5270a588c51df659fb70f9eb",
+   "original_commit": "7963ffe63bf1e6d5865f3f2b757d977523e7cdd4",
    "original_parent": "1d37a357e0420e6fc88d95541daf7784c663833f",
-   "tree": "e8ee355dfc63c7d5534db44198de60c2d3b9681f"
+   "tree": "2bad2b62046f2f0b6021203b2dc56ac14ec09cce",
+   "committer_date": "2026-11-29T03:06:22+08:00"
   },
   {
    "file": "0476-LOCAL-arm64-dts-qcom-sm8750-ufs-mcq.patch",
@@ -4002,9 +4013,10 @@
     "url": "https://github.com/blu-sharky/linux-piano",
     "drop_when": "The selected kernel describes the SM8750 UFS multi-circular-queue register window in sm8750.dtsi."
    },
-   "original_commit": "59bb76b7e475cc802d56679ed5a83de114900afe",
+   "original_commit": "d149ac3a3fac60257216695bab4ef701f0333298",
    "original_parent": "7963ffe63bf1e6d5865f3f2b757d977523e7cdd4",
-   "tree": "1ce561e032a1c3fe096c989450f4f8627ac545b8"
+   "tree": "2987d140795fcc6b5523a529e5d3da0f36f9b8b9",
+   "committer_date": "2026-11-29T03:14:02+08:00"
   },
   {
    "file": "0477-LOCAL-drm-msm-dpu-stop-vetoing-system-suspend.patch",
@@ -4014,9 +4026,10 @@
     "url": "https://github.com/blu-sharky/linux-piano",
     "drop_when": "The selected kernel stops a stuck colour DMA from vetoing system suspend."
    },
-   "original_commit": "67e545c9cf36f335c51c00571f584f379eb3a036",
-   "original_parent": "dd29cd292bbd685f6a7af21a50409b81e0a42c13",
-   "tree": "c7ab791bacac59041fa249ac8b40f9450c9d5c3f"
+   "original_commit": "dd29cd292bbd685f6a7af21a50409b81e0a42c13",
+   "original_parent": "d149ac3a3fac60257216695bab4ef701f0333298",
+   "tree": "e55d7817788e51e09ece119d53f9e2d0d4888945",
+   "committer_date": "2026-11-29T04:53:05+08:00"
   },
   {
    "file": "0478-LOCAL-power-supply-miro-mca-skip-wakeup-source.patch",
@@ -4028,7 +4041,8 @@
    },
    "original_commit": "67e545c9cf36f335c51c00571f584f379eb3a036",
    "original_parent": "dd29cd292bbd685f6a7af21a50409b81e0a42c13",
-   "tree": "c7ab791bacac59041fa249ac8b40f9450c9d5c3f"
+   "tree": "c7ab791bacac59041fa249ac8b40f9450c9d5c3f",
+   "committer_date": "2026-11-29T04:53:05+08:00"
   },
   {
    "file": "0479-LOCAL-arm64-dts-qcom-sm8750-camera-control-bus.patch",
@@ -4040,7 +4054,8 @@
    },
    "original_commit": "7eedd0ad806ac6b989cd11ca325de34670459e01",
    "original_parent": "67e545c9cf36f335c51c00571f584f379eb3a036",
-   "tree": "c2a028c57985896250dfefb96be1beba4c2e6596"
+   "tree": "c2a028c57985896250dfefb96be1beba4c2e6596",
+   "committer_date": "2026-11-29T14:45:38+08:00"
   },
   {
    "file": "0480-LOCAL-arm64-dts-qcom-sm8750-main-camera-wiring.patch",
@@ -4052,7 +4067,8 @@
    },
    "original_commit": "0e1aaf3de5e664d870cdfc4a311ceb01a763346d",
    "original_parent": "7eedd0ad806ac6b989cd11ca325de34670459e01",
-   "tree": "2d5f64d88f41770024abf4ddf04aac10e441f067"
+   "tree": "2d5f64d88f41770024abf4ddf04aac10e441f067",
+   "committer_date": "2026-11-29T15:35:24+08:00"
   }
  ],
  "provenance": {
