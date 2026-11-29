@@ -132,8 +132,11 @@ jobs:
       overlay_matrix: ${{ needs.select.outputs.overlay_matrix }}
 
   build:
-    needs: [select, environment, shared, repository]
-    if: needs.select.outputs.has_rootfs == 'true' && needs.repository.result == 'success'
+    needs: [select, environment, shared, overlays, repository]
+    if: >-
+      always() && needs.select.outputs.has_rootfs == 'true' &&
+      needs.overlays.result == 'success' &&
+      (needs.repository.result == 'success' || needs.repository.result == 'skipped')
     uses: ./.github/workflows/_rootfs.yml
     with:
       image_id: ${{ needs.environment.outputs.image_id }}
