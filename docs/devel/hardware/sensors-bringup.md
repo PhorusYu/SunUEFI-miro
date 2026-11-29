@@ -1,6 +1,6 @@
 # 传感器接通记录
 
-2026-11-29 实测。结论先说：**数据通路已经打通，桌面集成还差一步**。
+2026-11-29 实测。加速度计、光线、距离、罗盘四个传感器都已接到桌面，自动旋转可用。
 
 ## 已经work的部分
 
@@ -26,27 +26,45 @@ Accelerometer: X=0.085 Y=0.371 Z=9.823 m/s²
 === Has compass (heading: 33.2)
 ```
 
-## 没通的：加速度计没被 iio-sensor-proxy 认领
+## 四个传感器全部就绪
 
-`monitor-sensor` 一直报 `=== No accelerometer`，因此自动旋转尚未生效。
+一开始 `monitor-sensor` 只报光线和罗盘，加速度计始终 `No accelerometer`。
+排查过传输层、PD、配置、libssc 属性类型、传感器发布时序，都不是原因。真正的
+原因是发行版自带的 udev 规则少了一个标记：
 
-已经排除的原因：
+```
+/usr/lib/udev/rules.d/80-iio-sensor-proxy.rules:
+  SUBSYSTEM=="misc", KERNEL=="fastrpc-adsp*", ENV{IIO_SENSOR_PROXY_TYPE}+="ssc-light ssc-compass"
+```
 
-| 怀疑 | 验证 | 结果 |
-| --- | --- | --- |
-| 传输层不通 | `qrtr-lookup` 看到服务 400 | 通 |
-| 固件/PD 没起 | `adsprpcd sensorspd` 打开句柄成功 | 通 |
-| 配置缺失 | ADSP 日志里成功打开 persist 注册表 | 通 |
-| libssc 属性类型 bug | 重编 libssc 加类型修复补丁 | 不是原因 |
-| 传感器发布时序 | 加 `piano-sensors-wait` 等四个都就绪 | 不是原因 |
+只有 `ssc-light` 和 `ssc-compass`。而 `iio-sensor-proxy` 里每个驱动的 discover
+第一步都是查这个属性：
 
-关键矛盾：**`ssccli --sensor accelerometer` 能读到数据**（走 libssc 的类型化构造函数），
-但 `iio-sensor-proxy` 的 `ssc_accelerometer_discover()` 静默失败。日志显示它启动时只
-发现了 `ambient_light` 和 `rotv` 两种数据类型，加速度计的发现流程根本没走到。
+```c
+if (!drv_check_udev_sensor_type (device, "ssc-accel", NULL))
+	return FALSE;
+```
 
-所以问题在 `iio-sensor-proxy` 的 `drv-ssc-accel.c` 内部，不在我们这一侧。下一步应当是
-给这个文件的 `discover` 回调加日志，看 `ssc_sensor_accelerometer_new_sync()` 返回的
-真实错误；或者对比参考项目构建的二进制是否还有额外补丁。
+没有 `ssc-accel` 标记，加速度计驱动的 discover 根本不会被调用，于是永远"没有
+加速度计"。补一条规则即可（`81-iio-sensor-proxy-ssc.rules`，已放进 BSP 树）：
+
+```
+SUBSYSTEM=="misc", KERNEL=="fastrpc-adsp*", ENV{IIO_SENSOR_PROXY_TYPE}+="ssc-accel ssc-proximity"
+```
+
+补完立刻生效：
+
+```
+=== Has accelerometer (orientation: undefined, tilt: undefined)
+=== Has ambient light sensor (value: 0.000000, unit: lux)
+=== Has proximity sensor (near: 0)
+=== Has compass (heading: unset)
+    Tilt changed: face-up
+```
+
+顺带说明为什么此前几轮试探都不对：`ssccli --sensor accelerometer` 走的是 libssc
+自己的类型化构造函数，与 iio-sensor-proxy 的 udev 筛选完全无关，所以它一直能读到
+数据，反而把注意力引到了传输层。
 
 ## 落地步骤（可重放）
 

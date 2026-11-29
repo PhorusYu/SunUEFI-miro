@@ -1,0 +1,6 @@
+# 发行版自带的 80-iio-sensor-proxy.rules 只给 fastrpc 设备标了 ssc-light 与
+# ssc-compass，但 iio-sensor-proxy 的 drv-ssc-accel.c 与 drv-ssc-proximity.c
+# 都靠 IIO_SENSOR_PROXY_TYPE 里有没有对应标记来决定是否调用 discover。
+# 缺了 ssc-accel，加速度计驱动永远不会被发现，桌面报 "No accelerometer"，
+# 屏幕也不会跟着转。这里补上加速计与距离传感器的标记。
+SUBSYSTEM=="misc", KERNEL=="fastrpc-adsp*", ENV{IIO_SENSOR_PROXY_TYPE}+="ssc-accel ssc-proximity"
