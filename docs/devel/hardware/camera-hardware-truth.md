@@ -85,3 +85,23 @@ cam_cc_tfe_2_gdsc       enabled
 name/state/microvolts 与 `dmesg`，再 `am start -a android.media.action.STILL_IMAGE_CAMERA`，
 等待约 18 秒后重复抓取，最后 diff 两份快照。`/sys/kernel/debug/gpio` 在 Android 上
 受 SELinux 限制读不到，但稳压器状态与内核日志已经足够定位。
+
+## 更正：pm_humu 就是 pm8550
+
+一度把 Android 的 `pm_humu_l10` 当成 PMH0101，理由是树里有 `pmh0101.dtsi`。实测否掉：
+
+- `pmh0101.dtsi` 与 `pm8550.dtsi` **都占 SPMI SID 1**，同时引入会让后者节点被覆盖，
+  表现为 `qcom,pm8550-gpio` 在新生成的 dtb 里整个消失。
+- Android 的 `pm_humu_l10/l11/l12/l13` 电压分别是 1.8/1.0/1.8/3.0 V，
+  与我们板级 `vreg_l10b/l11b/l12b/l13b` 完全对应。
+
+因此 `pm_humu` 是厂商对 pm8550 的代号，主摄的三路电源我们本来就有：
+
+```
+cam_vana = camera_wide_avdd_ldo   2.8 V  GPIO127（新增 regulator-fixed）
+cam_vio  = vreg_l10b_1p8          1.8 V
+cam_vdig = vreg_l1i_1p2           1.2 V
+```
+
+`pmh0101.dtsi` 里 `&spmi_bus0` 的写法在本树里也不成立（本树用 `&spmi_bus`），
+已一并修正；但这颗 PMIC 在 piano 上不应实例化。

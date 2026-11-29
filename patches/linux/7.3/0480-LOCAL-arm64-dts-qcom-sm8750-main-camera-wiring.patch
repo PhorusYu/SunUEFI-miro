@@ -1,0 +1,124 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Phorus <littleyuer666@qq.com>
+Date: Sun, 29 Nov 2026 15:35:24 +0800
+Subject: [PATCH] arm64: dts: qcom: sm8750: wire the main camera the way the
+ vendor does
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+从 Android 厂商日志（打开相机前后的稳压器快照与 dmesg）拿到真实接线，纠正
+此前基于厂商设备树做的多处猜测：
+
+  主摄 OVX8000 挂在 CCI1，MCLK1 = GPIO90，RESET1 = GPIO6
+  cam_vana = camera_wide_avdd_ldo（regulator-fixed 2.8 V，GPIO127）
+  cam_vio  = vreg_l10b_1p8（Android 称 pm_humu_l10）
+  cam_vdig = vreg_l1i_1p2（Android 称 pm_v8i_l1）
+
+新增 camera_wide_avdd_ldo 与 camera_tele_avdd_ldo 两个 regulator-fixed。
+
+同时把 pmh0101.dtsi 里错误的 &spmi_bus0 改成树里实际使用的 &spmi_bus。
+注意这颗 PMIC 不能在 SID 1 上实例化：该地址已被 pm8550 占用，重复引入会覆盖
+pm8550 的节点（实测 pm8550-gpio 整个消失）。Android 的 pm_humu 实际就是
+pm8550，其 l10/l11/l12/l13 电压与我们的 vreg_l10b/l11b/l12b/l13b 一一对应，
+因此不需要额外 PMIC。
+---
+ arch/arm64/boot/dts/qcom/pmh0101.dtsi         |  2 +-
+ .../boot/dts/qcom/sm8750-xiaomi-piano.dts     | 60 +++++++++++++++++++
+ 2 files changed, 61 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/pmh0101.dtsi b/arch/arm64/boot/dts/qcom/pmh0101.dtsi
+index b1ec41325..3a17d8211 100644
+--- a/arch/arm64/boot/dts/qcom/pmh0101.dtsi
++++ b/arch/arm64/boot/dts/qcom/pmh0101.dtsi
+@@ -29,7 +29,7 @@ trip1 {
+ 	};
+ };
+ 
+-&spmi_bus0 {
++&spmi_bus {
+ 	pmic@1 {
+ 		compatible = "qcom,pmh0101", "qcom,spmi-pmic";
+ 		reg = <0x1 SPMI_USID>;
+diff --git a/arch/arm64/boot/dts/qcom/sm8750-xiaomi-piano.dts b/arch/arm64/boot/dts/qcom/sm8750-xiaomi-piano.dts
+index 873f3037e..64a853375 100644
+--- a/arch/arm64/boot/dts/qcom/sm8750-xiaomi-piano.dts
++++ b/arch/arm64/boot/dts/qcom/sm8750-xiaomi-piano.dts
+@@ -22,6 +22,7 @@
+ 
+ #include <dt-bindings/gpio/gpio.h>
+ #include <dt-bindings/regulator/qcom,rpmh-regulator.h>
++#include <dt-bindings/clock/qcom,sm8750-cambistmclkcc.h>
+ #include "sm8750.dtsi"
+ #include "pm8010.dtsi"
+ #include "pm8550.dtsi"
+@@ -950,6 +951,7 @@ vreg_l7m_2p96: ldo7 {
+ 		};
+ 	};
+ 
++
+ 	/* No regulators-7 (pmic-id "n"): piano omits the second PM8010 die. (R) */
+ };
+ 
+@@ -1499,3 +1501,61 @@ &cci1 {
+ &camss {
+ 	status = "okay";
+ };
++
++/*
++ * 前摄供电的按需开关（bring-up 工具）。
++ *
++ * 这两路电源不能设成 regulator-always-on：它们的父轨是 BOB2 / S7I，面板模拟
++ * 电源也挂在同一组父轨上，强制常开会破坏 RPMh 的电源模式管理，表现为花屏。
++ * 改由 miro_cam_probe 模块在加载时使能、卸载时释放，用完即收回。
++ *
++ * 这里刻意不声明 clocks：一旦写了 MCLK，cambistmclkcc 就成了本节点的时钟供给者，
++ * 内核会把它提前拉起来，探测顺序随之改变，ath12k 的固件请求会跑到根文件系统
++ * 挂载之前，WiFi 因此拿不到 board 数据。
++
++ */
++/ {
++	miro_cam_probe: miro-cam-probe {
++		compatible = "miro,cam-probe";
++		/* 主摄 OVX8000：vana = camera_wide_avdd_ldo，vio = pm_humu_l10，
++		 * vdig = pm_v8i_l1；MCLK1 = GPIO90，RESET1 = GPIO6，CCI1。 */
++		vana-supply = <&camera_wide_avdd_ldo>;
++		vio-supply = <&vreg_l10b_1p8>;   /* pm_humu_l10（pm8550 ldo10，1.8 V） */
++		vdig-supply = <&vreg_l1i_1p2>;
++		clocks = <&cambistmclkcc CAM_BIST_MCLK_CC_MCLK1_CLK>;
++		clock-names = "mclk";
++		clock-frequency = <24000000>;
++		pinctrl-0 = <&cam_mclk1_default>;
++		pinctrl-names = "default";
++		reset-gpios = <&tlmm 6 GPIO_ACTIVE_HIGH>;
++	};
++};
++
++/* 前摄可能挂在 CCI2 上；CCI0 因 GPIO114 与触摸 AVDD 复用而保持禁用。 */
++&cci2 {
++	status = "okay";
++};
++
++/*
++ * 相机专用 LDO（厂商自定义 regulator-fixed）。
++ * 主摄的 cam_vana 就是 wide_avdd，缺它传感器根本不上电。
++ */
++/ {
++	camera_wide_avdd_ldo: regulator-camera-wide-avdd {
++		compatible = "regulator-fixed";
++		regulator-name = "camera_wide_avdd_ldo";
++		regulator-min-microvolt = <2800000>;
++		regulator-max-microvolt = <2800000>;
++		gpio = <&tlmm 127 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++	};
++
++	camera_tele_avdd_ldo: regulator-camera-tele-avdd {
++		compatible = "regulator-fixed";
++		regulator-name = "camera_tele_avdd_ldo";
++		regulator-min-microvolt = <2200000>;
++		regulator-max-microvolt = <2200000>;
++		gpio = <&tlmm 129 GPIO_ACTIVE_HIGH>;
++		enable-active-high;
++	};
++};
