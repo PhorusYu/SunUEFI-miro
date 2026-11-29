@@ -4,6 +4,7 @@
   "upstream_version": "9.1",
   "local_revision": "sunuefi8",
   "targets": [
+    "debian-gnome",
     "nyarch-gnome",
     "arch-denial"
   ],
