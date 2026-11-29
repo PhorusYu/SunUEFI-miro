@@ -249,3 +249,38 @@ miro_ofilm_s5kkd1_ultra_i   slot:2  slave_addr:0x5a  sensor_id:0x4841
 | EEPROM 0x54（对照组） | 一直正常应答 |
 
 四种时序组合都不行，加上 cam_vaf 缺失这个事实，下一步就是补上第四路电源再试。
+
+## 补齐四路电源与极性修正后的结果（2026-11-29 收尾）
+
+按厂商 `regulator-names` 补齐第五项 `cam_vaf`（= `pm_humu_l7`，1.8 V，
+板级已有 `vreg_l7b_1p8`，无需改电压），并把两个相机 LDO 的使能极性按厂商
+`gpio = <&tlmm 0x7f 0x00>` 改成低有效。
+
+结果：
+
+| 试验 | 结果 |
+| --- | --- |
+| 四路电源 + MCLK 19.2 MHz + 复位释放 | `0x20` 无应答 |
+| 四路电源 + MCLK 24 MHz | 无应答 |
+| 四路电源 + MCLK 26 MHz | 无应答 |
+| 复位脉冲（高→低）后重试 | 无应答 |
+| CCI1 master 1 / CCI2 两条总线 | 全空 |
+| EEPROM `0x54`（对照组） | **始终正常应答** |
+
+EEPROM 走 `cam_vio`（1.8 V），传感器需要 `cam_vana`（2.8 V）——后者是我们唯一
+无法验证是否真正加上的那一路（`camera_wide_avdd_ldo`，GPIO127）。EEPROM 一直正常
+而传感器一直不应答，最合理的解释就是 VANA 实际没有输出电压。
+
+## 剩下的可能原因（按可信度排序）
+
+1. **`camera_wide_avdd_ldo` 的使能 GPIO 或极性仍然不对。** 厂商 `gpio` 第三格为 0，
+   我们已按低有效改过一次；也可能这颗 LDO 并非经 tlmm 驱动，或宽角/长焦的
+   GPIO 编号在 piano 上与 MTP 不同。
+2. **还存在第六路电源。** 厂商 sensor_lib 的 power_setting 表可能包含 DT 里
+   `regulator-names` 未覆盖的项。
+3. **复位时序要求更严格**（例如复位必须在 MCLK 稳定 N ms 之后释放，且需要
+   先拉低再拉高再拉低）。
+
+要突破这一层，需要直接读厂商 `com.qti.sensor.miro_sunny_ovx8000_wide_i.so`
+里的 power_setting 表（已从 vendor 分区抽出，位于 `/tmp/camlib/`），
+或用万用表实测 GPIO127 与传感器 VANA 引脚的电平。
