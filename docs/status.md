@@ -5,12 +5,12 @@ SunUEFI-miro 面向 Redmi K80 Pro（`miro`，SM8750）独立维护。当前实�
 | 功能 | 状态 |
 | --- | --- |
 | 双系统启动 | 合体 BOOT、Android 引导助手、UEFI 菜单、systemd-boot 与内部存储 Linux 启动可用，保留原厂 Recovery 和 Android 数据；优化的 RELEASE 镜像实机启动会报 `Synchronous Exception`，同源码 NOOPT 镜像可正常进 Linux，见下方说明 |
-| 显示与触控 | 1440×3200、120 Hz、背光调节与 FT3683 10 点触控已实机确认；熄屏唤醒黑屏已在 #98 修复并实机确认（详见下方说明） |
+| 显示与触控 | o11u 面板 1440×3200、120 Hz、背光调节与 FT3683 10 点触控已实机确认；熄屏唤醒黑屏已在 #98 修复并实机确认（详见下方说明） |
 | 图形加速 | Adreno 830、Mesa 27 与 GNOME Wayland 可用 |
 | 内核身份与 RTC | #98 的 `uname` 为 `7.3.3-miro-sunuefi+`；RTC `hctosys=1`，系统日期已校正至 2026-11-28 |
 | CPU boost | 内核 `/sys/devices/system/cpu/cpufreq/boost=1`；仅确认接口开启，未据此宣称性能提升 |
 | 桌面型号与温度 | GTK 修复包已构建并通过包与库接口检查；Resources 安装包已构建，补丁测试和整应用编译通过；设置应用修复包也已构建并通过包检查；GTK/Resources/设置包已安装；设置 → 关于已实机目视确认正常（机型与 CPU 名称正确），Resources 的 GPU 项仍为 N/A（原因见下方说明） |
-| 网络 | WCN7861 Wi-Fi、蓝牙及 USB NCM 网络可用；蓝牙 UART 为 3.2 Mbps，A2DP 播放可用 |
+| 网络 | WCN7861 Wi-Fi 7（`ath12k`）、蓝牙及 USB NCM 网络可用；蓝牙 UART 为 3.2 Mbps，A2DP 播放可用 |
 | 内置扬声器 | TFA9865 双扬声器左右声道清晰播放，音量调节可用 |
 | 内置麦克风 | WCD9395 双麦录音可用，GNOME 提供一个内置麦入口，语音试听清楚 |
 | USB-C 耳机 | WCD9395 耳机播放可用 |
@@ -23,7 +23,7 @@ SunUEFI-miro 面向 Redmi K80 Pro（`miro`，SM8750）独立维护。当前实�
 
 熄屏功耗未能量化：拔掉充电器、仅走 Wi-Fi 的实测里，亮屏空闲 ≈−358 mA、熄屏 ≈−310 mA，而关掉 Wi-Fi 后仍 ≈−311 mA、恢复后 ≈−305 mA —— 三者几乎相同，说明 `bq27z561` 的 `current_now` 是平滑/滞后值，分钟级采样分辨不出亮屏、熄屏、Wi-Fi 开关之间几十 mA 的差别。这 ≈300 mA 是"Linux 桌面运行、SoC 未深度休眠"的基线，不是待机值。要判定 #98 保持 DSI/PHY 与面板供电的增量成本，只能用小时级 A/B 电量曲线（两配置各 ≥30 分钟）或外接电流表；短时实验不足以支撑结论。
 
-DSI resume 根因未解决（2026-11-28 三次对照实验）：目标是去掉 #97 的 runtime-PM 持有、让链路正常掉电。去掉持有后问题可稳定复现——首条 DCS 命令成功并收到 `CMD_DMA_DONE`，后续命令 `STATUS0 = ENGINE_BUSY｜DMA_BUSY`、`irq_total` 停止增长，引擎永久忙。主机寄存器软复位无效果（重试仍 `-ETIMEDOUT`）；把 host 与 PHY 完整断电重上电后引擎状态变干净（`STATUS0=0`），但 `CLK_STATUS` 出现 `DSI_CLK_STATUS_PLL_UNLOCKED`（bit16），链路仍无时钟、命令依旧发不出去。另发现去掉 PM 持有后连冷启动的面板初始化（t≈10 s）都会踩到，说明 DSI 在 probe 与面板使能之间就会 runtime-suspend。因此 #98 的"熄屏期间保持链路供电"保留为最终方案；继续推进需要 PHY PLL 在软件上电后的重新锁定时序资料。诊断探针与实验改动保存在会话工作区 `work/screen/dsi-resume-wedge-diag.patch`。
+DSI resume 根因未解决（2026-11-28 三次对照实验）：目标是去掉 #97 的 runtime-PM 持有、让链路正常掉电。去掉持有后问题可稳定复现——首条 DCS 命令成功并收到 `CMD_DMA_DONE`，后续命令 `STATUS0 = ENGINE_BUSY｜DMA_BUSY`、`irq_total` 停止增长，引擎永久忙。主机寄存器软复位无效果（重试仍 `-ETIMEDOUT`）；把 host 与 PHY 完整断电重上电后引擎状态变干净（`STATUS0=0`），但 `CLK_STATUS` 出现 `DSI_CLK_STATUS_PLL_UNLOCKED`（bit16），链路仍无时钟、命令依旧发不出去。另发现去掉 PM 持有后连冷启动的面板初始化（t≈10 s）都会踩到，说明 DSI 在 probe 与面板使能之间就会 runtime-suspend。因此 #98 的"熄屏期间保持链路供电"保留为最终方案；继续推进需要 PHY PLL 在软件上电后的重新锁定时序资料。诊断探针与实验改动没有收入仓库。
 
 桌面应用补丁的构建与解析测试不能代替真机界面验证。
 
@@ -39,4 +39,4 @@ UEFI 构建对照（2026-11-28 实测）：优化 RELEASE 镜像用 `fastboot bo
 
 扬声器与麦克风已完成完整内核构建、真机重启、左右声道播放和双通道录音检查。音频通过内核 ALSA、UCM2 与 PipeWire 接入桌面，构建方法见[音频拓扑](devel/building.md#miro-音频拓扑)，来源和许可见[第三方清单](../THIRD_PARTY.md#miro-音频)。
 
-相机、指纹及其他尚未在 miro 上完成的功能不列为可用。仓库保留的 miro 技术文档用于追溯通用实现和历史来源，其中的手机参数不适用于 miro。
+相机仍在 bring-up：内核侧 CAMSS／CSIPHY／CSID／VFE／CAMCC 已就绪，四颗传感器却都不在 I2C 上应答，主摄 OVX8000 尚未出图，主线和自写驱动都没有可用的画面，因此相机不列为可用。miro 也没有触控笔、红外发射、RGB 灯效和侧边指纹——那是上游 piano 平板的硬件，仓库里对应的驱动、补丁与文档只是沿用下来的实现记录，其中提到的笔、指纹和平板参数都不属于 miro。

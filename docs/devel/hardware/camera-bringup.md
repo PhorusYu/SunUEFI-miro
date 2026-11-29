@@ -1,10 +1,27 @@
 # 相机开工记录（SM8750 / miro）
 
-2026-11-29。这份记录先把现状和缺口讲清楚，再按里程碑推进。
+2026-11-29。miro 是 Redmi K80 Pro（SM8750，Kaanapali）。这一页记做到哪一步、缺什么。
 
-## 现状：内核侧基本齐了，缺的是接线与传感器驱动
+## 现状：内核链路通了，传感器还不出图
 
-补丁库里相机相关的已有 36 个，覆盖了整条链路：
+内核侧整条链路已经打通：CAMSS、CSIPHY、CSID、VFE、CCI、CAMCC 都在，
+`/dev/media0` 与 22 个视频节点正常注册。四颗传感器的型号、地址、供电、时钟和复位
+已按厂商实测值对齐。**但还没有出图**：四颗传感器本体都不在 I2C 上应答（主摄总线
+上只有模组 EEPROM `0x54` 响应），主线内核也没有其中任何一颗的驱动，需要自写
+V4L2 subdev 驱动。
+
+| 位置 | 厂商驱动名 | 芯片 ID | 状态 |
+| --- | --- | --- | --- |
+| 主摄 | `miro_sunny_ovx8000_wide_i`（OVX8000） | `0x5650`，I2C 0x20 | 电源/时钟/复位已接好，`0x20` 无应答 |
+| 前摄 | `miro_sunny_ov20b40_front_i`（OV20B40） | — | 只有厂商 DT 的接线，未开始 |
+| 长焦 | `miro_ofilm_s5kjn5_tele3x_i_ois`（S5KJN5） | — | 未开始 |
+| 超广角 | `miro_ofilm_s5kkd1_ultra_i`（S5KKD1） | — | 未开始 |
+
+型号与接线的来源、以及踩过的电压坑见[相机硬件真相](camera-hardware-truth.md)。
+
+## 内核侧清单
+
+补丁库里相机相关的已有 36 个以上，覆盖整条链路：
 
 ```
 CAMSS SM8750 兼容   CSID 980        VFE 980
@@ -21,56 +38,53 @@ CONFIG_CLK_KAANAPALI_CAMCC=m     ← Kaanapali 就是 SM8750 的代号
 CONFIG_V4L2_CCI=m                CONFIG_MEDIA_CONTROLLER=y
 ```
 
-但设备树上**全部是 disabled**，板级文件一行相机配置都没有：
-
-```
-cci@ac7b000  status = "disabled"
-isp@ac04000  status = "disabled"   （CAMSS 本体）
-```
-
-所以运行时的样子是：只有 iris 编解码器给的 `/dev/video0`、`/dev/video1`，
-**没有 `/dev/media*`**，`qcom_camss` 模块也没装到设备上。
+板级设备树里 `&camss`、`&cci1` 是 `okay`，`&cci2` 也开着（留给前摄探测），
+`cci0` 保持 `disabled`（原因见下）。
+`tools/build_miro_ram_boot.py` 的覆盖层也已把 `isp@ac04000` 置为 `okay`。
 
 ## 硬件接线（取自厂商设备树 cam-sensorN 节点）
 
-| 节点 | CCI | CSIPHY | I2C 地址 | 安装角 | 附属器件 | 推断 |
-| --- | --- | --- | --- | --- | --- | --- |
-| `cam-sensor0` | master 1 | 1 | — | 90° | 马达、闪光、EEPROM | 后摄主摄 |
-| `cam-sensor1` | — | 4 | 0x10 | 270° | EEPROM | 前摄 |
-| `cam-sensor2` | — | 2 | 0x7a | 90° | 闪光、EEPROM | 长焦（odm 里有 `CFR_para_T_2x`） |
-| `cam-sensor3` | master 0 | 3 | — | 90° | 马达、闪光、EEPROM | 另一颗后摄 |
+| 节点 | CCI | CSIPHY | 安装角 | 附属器件 | 推断 |
+| --- | --- | --- | --- | --- | --- |
+| `cam-sensor0` | master 1 | 1 | 90° | 马达、闪光、EEPROM | 后摄主摄 OVX8000 |
+| `cam-sensor1` | — | 4 | 270° | EEPROM | 前摄 OV20B40 |
+| `cam-sensor2` | — | 2 | 90° | 闪光、EEPROM | 长焦 S5KJN5（odm 里有 `CFR_para_T_2x`） |
+| `cam-sensor3` | master 0 | 3 | 90° | 马达、闪光、EEPROM | 超广角 S5KKD1 |
 
-传感器**型号在厂商 DT 与 `camera.ko` 里都找不到**：高通把这部分放在用户态
-sensor_lib 里。所以型号要靠读芯片 ID 确定，而不是猜。
+厂商 DT 的 `cam-sensor0` 没有 `reg` 属性，I2C 地址由 `camera.ko` 的 sensor_lib 决定；
+主摄的 `0x20` 取自 Android 抓到的 dmesg，同一条日志还给出了 `sensor_id:0x5650`。
 
 ## 里程碑
 
-**M1 控制总线**（进行中）
+**M1 控制总线**（完成）
 
-启用 CCI，让 Linux 里出现 i2c 适配器，然后按上表地址探测、读芯片 ID。
-已完成：板级设备树里 `&cci0`、`&cci1` 置为 okay，dtb 里确认生效。
+启用 CCI，让 Linux 里出现 i2c 适配器，再按上表地址探测、读芯片 ID。
+板级设备树里 `&cci0`、`&cci1` 置为 okay，dtb 里确认生效；随后因引脚复用只保留 CCI1。
 
-**M2 传感器供电与时钟**
+**M2 传感器供电与时钟**（主摄完成）
 
-传感器要 vana/vdig/vio 三路电源（厂商 DT 里指向 PMIC 稳压器）和 MCLK
-（`cam_mclk0..5`，gpio89..94，pinctrl 定义已在 SoC 设备树里）。这一步还要接
-PMIC 的相机稳压器，是我们目前最不确定的一块。
+主摄四路电源、MCLK1（GPIO 90）和 RESET1（GPIO 6）都按厂商实测值接好，
+数值见[相机硬件真相](camera-hardware-truth.md)与[M2 记录](camera-m2-bringup.md)。
 
-**M3 单个传感器出流**
+**M3 单个传感器出流**（阻塞）
 
-选定一颗（前摄最简单：无马达、无闪光），写它的 mainline 驱动或复用现成的，
-先出 RAW，再谈 ISP。
+选定一颗（前摄没有马达，结构最简单；主摄已经接好线），写它的 mainline 驱动或复用
+现成的，先出 RAW，再谈 ISP。当前阻塞在传感器不应答。
 
-**M4 CAMSS 管道**
+**M4 CAMSS 管道**（未开始）
 
-CSIPHY → CSID → VFE（PIX 输出 NV12），与现有 `libcamera` 服务对接。
+CSIPHY → CSID → VFE（PIX 输出 NV12）。链路的驱动侧已经注册，但 PIX 捕获节点没有
+可协商的传感器格式；`piano-camerad`、libcamera 这些既有的上层实现在 miro 上都
+建立在“传感器能出图”之上，现在没有可用路径。
 
 ## 已知的坑
 
-- `qcom_camss` 与 `clk-kaanapali-camcc` 都是模块，设备上目前没装。装模块要
-  只装需要的，之前一次性装 1588 个模块导致过开机挂死。
+- `qcom_camss` 与 `clk-kaanapali-camcc` 都是模块。装模块要只装需要的，之前一次性
+  装 1588 个模块导致过开机挂死。
 - 厂商把相机温控、EEPROM、马达都放在用户态，主线没有对应层。
 - TFE980 的硬件统计（AE/AWB 用）没有公开资料，参考项目的文档里也把这块列为缺项。
+- 主线 `drivers/media/i2c/` 里没有 OVX8000、OV20B40、S5KJN5、S5KKD1 中的任何一颗，
+  自写之前先确认寄存器手册是否可得。
 
 ## M1 结果：CCI 通了，但踩了个引脚复用的坑
 
@@ -120,10 +134,12 @@ qcom-camss ac04000.isp: Entity type for entity msm_tpg0 was not initialized!
 ```
 
 media 拓扑里 TPG0-2 各连到 5 个 CSID，说明 CSID/VFE 这条链已经完整注册。
+加上 iris 编解码器的 `/dev/video0`、`/dev/video1`，设备上一共 22 个视频节点。
+拓扑里没有传感器实体：`0x20` 不应答，也就没有 subdev 可以挂上去。
 
 ### 中间查到的两件事
 
-**VFE 资源表是 piano 专用的。** `camss.c` 里对 `xiaomi,piano` 有单独的
+**VFE 资源表是 piano 板级兼容专用的。** `camss.c` 里对 `xiaomi,piano` 有单独的
 `vfe_res_sm8750_piano` 表，它比通用 SM8750 表多要求 10 个时钟：
 
 ```
@@ -139,17 +155,23 @@ camcc 驱动里 `CAM_CC_TFE_N_BAYER_CLK`、`CAM_CC_CAMNOC_NRT_AXI_CLK` 等都已
 **打包工具会覆盖 ISP 状态。** `tools/build_miro_ram_boot.py` 的覆盖层里原本硬编码
 `isp@ac04000 { status = "disabled"; }`，板级 DTS 启用不起作用，已改为 okay。
 
-## M2 的准备：前摄的接线已经查清
+## M2 结果：主摄上电齐了，I2C 仍无应答
 
-从厂商设备树解析出的前摄（`cam-sensor1`，I2C 0x10，CSIPHY 4）：
+主摄按厂商接线接好后的实测值：
 
 | 项目 | 值 |
 | --- | --- |
-| cam_vio（2.8 V） | `pm8010m` LDOM3 → 我们的 `vreg_l3m_2p8` **已定义** |
-| cam_vana（1.104 V） | `pm8010m` L1 → 我们的 `vreg_l1m_1p1` **已定义** |
-| cam_vdig（1.2 V） | `PMH0101` LDOK7 → 尚未确认对应哪一路 |
-| MCLK | `CAMIF_MCLK4` = GPIO 93，pinctrl `cam_mclk4` 已在 SoC 树里 |
-| RESET | `CAM_RESET4` = GPIO 7 |
+| cam_vana（2.8 V） | `camera_wide_avdd_ldo`，GPIO 127 |
+| cam_vio（1.8 V） | pm8550 ldo10（`vreg_l10b_1p8`） |
+| cam_vdig（1.104 V） | pm8550ve ldo1（`vreg_l1i_1p104`），写成 1.2 V 会整机复位 |
+| cam_vaf（1.8 V） | pm8550 ldo7（`vreg_l7b_1p8`） |
+| MCLK | `cam_mclk1` = GPIO 90 |
+| RESET | GPIO 6 |
+| CCI | CCI1 |
 
-也就是说两路关键电源在板级 DTS 里已经有了，剩下的工作是接 MCLK、复位、
-以及确认 vdig，然后把传感器节点挂到 CCI1 上，用 i2cdetect 读芯片 ID。
+结果是 CCI1 上只有 `0x54`（模组 EEPROM）应答，`0x20` 的 OVX8000 本体在四种时序
+组合、19.2／24／26 MHz 三种时钟下都不应答。剩下的怀疑方向和取厂商 `power_setting`
+表的办法记在[相机硬件真相](camera-hardware-truth.md)。
+
+前摄仍只有厂商 DT 的预测值（`cam-sensor1`，I2C 0x10，CSIPHY 4，MCLK4 = GPIO 93，
+RESET4 = GPIO 7），这些都没有在 miro 上验证过；主摄这条路走通之前不铺开。

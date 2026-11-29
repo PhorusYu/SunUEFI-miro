@@ -13,7 +13,7 @@
   ▼
 合体 BOOT 选择器 (3 秒倒计时)
   ├── 选 Android ──► 跳到原厂内核入口 ──► HyperOS
-  └── 选 UEFI ─────► 进入 EDK2 UEFI 核心 (PianoUEFI-product.img)
+  └── 选 UEFI ─────► 进入 EDK2 UEFI 核心 (MiroUEFI-product.img)
                        │
                        ├─► 常驻 USB Fastboot 服务 (SunUEFI-piano)
                        ├─► 显示 SimpleInit 图形菜单
@@ -32,7 +32,7 @@
                      挂载根文件系统 (sunuefi_root, ext4)
                        │
                        ▼
-                     进入 Linux 桌面 (GNOME / KDE / SteamOS)
+                     进入 Linux 桌面 (Debian + GNOME)
 ```
 
 ## 核心机制
@@ -72,7 +72,7 @@ sunuefi_esp/
 └── loader/loader.conf
 ```
 
-四个产品发行版共用上面的初装 ESP。systemd-boot 识别 `EFI/Linux/` 中
+各根系统产品共用上面的初装 ESP。systemd-boot 识别 `EFI/Linux/` 中
 UKI 的系统信息和内核版本；发行版更新通过标准钩子生成自己的 UKI，
 不要求使用固定文件名或产品 rootfs。
 

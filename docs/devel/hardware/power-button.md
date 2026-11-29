@@ -1,32 +1,49 @@
-# 电源键、合盖与睡眠
+# 电源键与睡眠
 
 ## 分工
 
-内核上报电源键 `KEY_POWER` 和保护套开关 `SW_LID`，并负责面板恢复和系统唤醒。发行版的 udev 给按键和开关标记 `power-switch`，logind 读取这些事件。GNOME 会话开启时，电源键动作由 GNOME 设置中的「电源」选项决定；没有桌面接管时使用 logind 的配置。合盖动作也遵循发行版的策略，包括外接显示器和应用阻止挂起的情况。
+内核上报电源键 `KEY_POWER` 并负责面板恢复和系统唤醒。发行版的 udev 给按键
+标记 `power-switch`，logind 读取这些事件。GNOME 会话开启时，电源键动作由
+GNOME 设置中的「电源」选项决定；没有桌面接管时使用 logind 的配置。
+miro 没有键盘保护套，`SW_LID` 不会出现，合盖相关的策略在本机没有触发条件。
 
-GNOME 使用 `systemd-hostnamed` 报告的设备类型区分手机和虚拟机。产品保留标准 `CHASSIS=tablet` 设置，不用定制的长按关机菜单或单独的背光控制。
+`systemd-hostnamed` 报的机型来自板级设备树的 `chassis-type`。当前 miro 构建用的
+板级文件仍写着 `chassis-type = "tablet"`（继承上游平板板级文件），所以桌面把
+这台手机当作平板处理，按机型区分的界面行为会跟手机实际不符。
+改成 `handset` 需要动设备树，不是桌面包能解决的事，本文不把它写成已实现能力。
 
 ## 默认设置
 
-[标准 dconf 配置](../../../linux/desktops/gnome/overlay/etc/dconf/db/local.d/00-power)设置 2 分钟空闲熄屏、使用电池时 5 分钟自动挂起；外接电源时不自动挂起。Plasma 用自己的 PowerDevil 配置实现相同的空闲行为，插电时合盖关闭显示，短按电源切换显示。键盘背光默认 80%，后续沿用用户保存的亮度。用户可在系统设置里修改这些偏好。
+[标准 dconf 配置](../../../linux/desktops/gnome/overlay/etc/dconf/db/local.d/00-power)
+设置 2 分钟空闲熄屏、使用电池时 5 分钟自动挂起；外接电源时不自动挂起。
+用户可在系统设置里修改这些偏好。
 
-GSD 电源管理器启动时先读取 GNOME 已有的锁屏状态，再配置空闲计时和显示电源。会话已锁屏时保持灭屏；查询失败时保留原显示电源状态，避免重启服务把黑画面背后的背光重新点亮。正常输入仍沿用 GNOME 的唤醒与再次灭屏流程，不增加背光轮询服务。
+GSD 电源管理器启动时先读取 GNOME 已有的锁屏状态，再配置空闲计时和显示电源。
+会话已锁屏时保持灭屏；查询失败时保留原显示电源状态，避免重启服务把黑画面
+背后的背光重新点亮。正常输入仍沿用 GNOME 的唤醒与再次灭屏流程，
+不增加背光轮询服务。
 
-Debian GNOME 和 KDE 镜像都允许挂起到内存（`mem/deep`）。磁盘休眠、混合睡眠及先挂起后休眠保持禁用。
+Debian GNOME 镜像允许挂起到内存，屏蔽磁盘休眠、混合睡眠及先挂起后休眠。
+可用的睡眠状态只有 s2idle，见[桌面电源管理与睡眠](sleep.md)。
 
 ## 内核适配
 
-- 显示 PLL 保存恢复、双 DSI 关闭顺序和 PHY 运行时时钟由 `patches/linux/7.3/0224-EXTERNAL-drm-msm-dsi-bonded-piano.patch` 处理。DPU 停止顺序由 `patches/linux/7.3/0229-EXTERNAL-drm-msm-dpu-video-stop-order.patch` 处理。
+- 显示 PLL 保存恢复、双 DSI 关闭顺序和 PHY 运行时时钟由 `patches/linux/7.3/0224-EXTERNAL-drm-msm-dsi-bonded-piano.patch` 处理；熄屏/亮屏的 DCS 顺序另见显示唤醒说明。DPU 停止顺序由 `patches/linux/7.3/0229-EXTERNAL-drm-msm-dpu-video-stop-order.patch` 处理。
 - [PCIe 唤醒补丁](../../../patches/linux/7.3/0352-LOCAL-pcie-qcom-keep-retained-links-awake.patch)在唤醒链路上保留 PCIe 电源域，避免恢复后 Wi-Fi 的 PCI 配置不可读。
 - [SMP2P 睡眠通知](../../../patches/linux/7.3/0311-LOCAL-qcom-smp2p-sleepstate.patch)向原厂固件通知 AP 睡眠状态；它不能单独解决全部 ADSP 恢复问题。
 - Q6APM 修正 ADSP 重启时的全局对象生命周期。
 - FastRPC 处理睡眠时仍在等待的调用。
 
-设备已完成 RTC 和电源键唤醒。内核在当前充电保护无法跨挂起持续监测时会拒绝挂起。核对完整链路时先拔下充电线，分别测试电源键和合盖进入挂起、开盖或按键唤醒、恢复后锁屏。调试睡眠时以同一启动 ID、恢复错误和触控／网络状态判断结果。
+RTC 闹钟唤醒已在本机实测：带 22 秒偏移的 `wakealarm` 到点唤醒，启动 ID 不变，
+唤醒后面板、网络和编解码器都恢复。短按电源唤醒与触摸唤醒还没有在本机逐项记录；
+核对唤醒链路时先拔下充电线，用同一启动 ID、恢复错误和触控／网络状态判断结果。
 
 ## 从旧镜像升级
 
-安装或更新 `piano-device-config` 会清理旧镜像生成且未修改的助手和配置，并更新未修改的 GNOME 电源默认值，保留用户编辑过或由其他包管理的文件。升级后重启，让系统重新读取 udev、logind 和 GNOME 配置。新装镜像不再包含旧助手。
+安装或更新 `piano-device-config` 会清理旧镜像生成且未修改的助手和配置，
+并更新未修改的 GNOME 电源默认值，保留用户编辑过或由其他包管理的文件。
+升级后重启，让系统重新读取 udev、logind 和 GNOME 配置。
+新装镜像不再包含旧助手。
 
 旧 Debian 镜像可能还屏蔽了普通挂起。用 `systemctl is-enabled sleep.target suspend.target` 查询；如果显示 `masked`，并确认是镜像的默认设置，不是自己禁用的，解除这两项：
 

@@ -1,7 +1,11 @@
 # 相机硬件真相（2026-11-29，取自 Android 厂商日志）
 
 在 Android 里打开相机，抓 `dmesg` 增量与 `/sys/class/regulator/*` 状态，得到厂商
-驱动实际使用的传感器与电源。这份数据推翻了我们此前基于厂商设备树做的多处推断。
+驱动实际使用的传感器与电源。这份数据推翻了早期基于厂商设备树做的多处推断。
+
+到 2026-11-29 收尾，miro 仍未出图：四颗传感器都没有主线驱动，主摄本体在 CCI1 的
+`0x20` 上始终不应答，只读到模组 EEPROM 的 `0x54`。下面记的是已经确认的硬件事实、
+据此排除过的方向，以及还没有拿到的时序。
 
 ## 传感器型号
 
@@ -12,7 +16,8 @@
 | 长焦 | `miro_ofilm_s5kjn5_bu24619_tele3x_i_ois` | 带 OIS |
 | 超广角 | `miro_ofilm_s5kkd1_ultra_i` | |
 
-主线没有 OVX8000 / OV20B40 的驱动，自写之前先确认这两颗的寄存器手册是否可得。
+主线内核没有 OVX8000、OV20B40、S5KJN5、S5KKD1 中任何一颗的驱动，自写之前先确认
+这几颗的寄存器手册是否可得。
 
 ## 主摄（sensor0）的完整接线
 
@@ -74,10 +79,10 @@ cam_cc_tfe_2_gdsc       enabled
 
 ## 建议路线
 
-主摄（OVX8000）要先把 PMH0101 补齐，工作量最大但收益最高；前摄（OV20B40）的
-`cam_vana/vio` 落在 pm8010m 上（我们已有），只差正确的 `cam_vdig`
-（`pmr_nalojr_l7`，实测该路在相机打开时是 disabled 800 mV，需要按前摄的实际
-配置复核）。先做前摄这条更短的路径，再回头补 PMH0101 打通主摄。
+这条路线后来被否掉了：`pm_humu` 就是 pm8550，不需要补 PMH0101（见下）；
+前摄的 `cam_vana/vio` 落在 pm8010m l1/l3 也只是厂商设备树的 phandle，
+Android 打开相机时这两路根本不使能。实际走的是先把主摄按厂商接线打通，
+前摄留到主摄出图之后。
 
 ## 采数据的方法
 
@@ -100,11 +105,11 @@ name/state/microvolts 与 `dmesg`，再 `am start -a android.media.action.STILL_
 ```
 cam_vana = camera_wide_avdd_ldo   2.8 V  GPIO127（新增 regulator-fixed）
 cam_vio  = vreg_l10b_1p8          1.8 V
-cam_vdig = vreg_l1i_1p2           1.2 V
+cam_vdig = vreg_l1i_1p104         1.104 V   ← 1.2 V 会整机复位，见下
 ```
 
 `pmh0101.dtsi` 里 `&spmi_bus0` 的写法在本树里也不成立（本树用 `&spmi_bus`），
-已一并修正；但这颗 PMIC 在 piano 上不应实例化。
+已一并修正；但这颗 PMIC 在 miro 上不应实例化。
 
 ## 按厂商接线重试的结果（2026-11-29 晚）
 
@@ -149,7 +154,7 @@ vio  = vreg_l10b_1p8          1800 mV
 vdig = vreg_l1i_1p104         1104 mV   ← 关键：不能用 1.2 V
 mclk = 24 MHz（cam_mclk1_default，GPIO90）
 reset = GPIO6，可切电平
-CCI1 master 0（i2c-3）@ 0x54 有应答
+CCI1 master 0（i2c-3）上 0x54 有应答（master 1 即 i2c-4 整段为空）
 ```
 
 ### 复位问题的真正原因
@@ -235,8 +240,8 @@ miro_ofilm_s5kkd1_ultra_i   slot:2  slave_addr:0x5a  sensor_id:0x4841
 我们只做了 vio / vdig / vana / mclk 四项。`cam_vaf` 解析出来是
 **`pm_humu_l7`**（即 pm8550 的 ldo7），是 VCM 马达那一路，从来没有上电过。
 
-主板级 DTS 里 ldo7 现有定义是 `vreg_l7b_1p8`（1.8 V，MTP 模板值），
-需要按厂商实测电压改成 2.8 V 并接到探测节点上。
+板级 DTS 里 ldo7 已经是 `vreg_l7b_1p8`（1.8 V），与厂商实测一致，不需要改电压，
+接到探测节点上就行。早期按 MTP 模板猜的 2.8 V 是错的。
 
 ## 已试过的组合（0x20 均无应答）
 

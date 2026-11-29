@@ -6,7 +6,7 @@
 
 | 目标 | 必需输入 | 校验来源 | 准备方式 |
 | --- | --- | --- | --- |
-| 产品固件 | `vendor/piano/`（板级 DTB、xbl-config DTB、原生 PE/DEPEX） | `tools/piano_vendor_inputs.py` 核对哈希 | 仓库已内置清理后的板级文件；通过 `python3 tools/piano_vendor_inputs.py` 验证 |
+| 产品固件 | `vendor/miro/`（板级 DTB、xbl-config DTB、早期 DXE、原生模块清单） | `tools/piano_vendor_inputs.py` 按 `SUNUEFI_TARGET` 核对哈希 | 仓库已内置清理后的板级文件；通过 `python3 tools/piano_vendor_inputs.py` 验证（`--target piano` 时改读 `vendor/piano/`） |
 | 救援 RAM 内核 | 对应提交的内核源码、config、编译器，静态 ARM64 BusyBox | `linux/kernel-profiles.json` | `python3 tools/build_kernel.py` |
 | 完整 Linux 内核 | 干净的内核 worktree、公共配置、编译器 | `build/release/source-manifest.json` | `./build.sh linux` |
 | 完整设备树 | ROM base DTB、live DTB、overlay、dtc/fdtoverlay | `tools/build_piano_full_dtb.py` | `python3 tools/compose_piano_dtb.py` |
@@ -15,7 +15,7 @@
 ## 原厂提取与原生模块
 
 - `tools/dev/capture_device.py` 从已取得 root 权限的手机提取原厂分区与设备树，需要指定 `--output` 和 `--serial`。
-- `vendor/piano/` 中的原生 PE、DEPEX 和 DTB 已经过清理，移除了主机专属的序列号、种子和启动参数，由 `tools/piano_vendor_inputs.py` 固定哈希并核对。
+- `vendor/miro/` 中的原生 PE、DEPEX 和 DTB 已经过清理，移除了主机专属的序列号、种子和启动参数，由 `tools/piano_vendor_inputs.py` 固定哈希并核对。`vendor/piano/` 是同一套脚本为上游 `piano` 目标准备的对应副本。
 - 历史 GPT 采集仅供测试重放使用，产品固件直接读取当前设备的 GPT，不与历史整表快照比对。
 
 ## 环境与字体

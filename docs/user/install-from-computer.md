@@ -1,6 +1,6 @@
 # 从电脑刷写镜像
 
-这是备用方式：在电脑上用原厂 Fastboot 更新手机里已有的 `sunuefi_esp` 和 `sunuefi_root` 分区。日常安装请用手机上的引导助手，步骤见 https://github.com/slwyts/Project-SunUEFI/blob/main/docs/user/install-from-artifact.md 。
+这是备用方式：手机上的引导助手不能用时，在电脑上更新手机里已有的 `sunuefi_esp` 和 `sunuefi_root` 分区。日常安装请用手机上的引导助手，步骤见[安装指南](install-from-artifact.md)。
 
 > [!WARNING]
 > 刷写 `sunuefi_root` 会覆盖独立系统里的所有文件，先备份自己的数据。不要把这些镜像刷进 Android 的其他分区。
@@ -9,7 +9,9 @@
 
 * 手机已解锁 Bootloader，并且用引导助手创建过独立分区，也就是已有 `sunuefi_esp` 和 `sunuefi_root`。没有的话先在助手的 **存储** 页点 **创建独立分区**。
 * 电脑装有 Android platform-tools（`adb` 和 `fastboot`），并有一根 USB-C 数据线。
-* 按[下载说明](https://github.com/slwyts/Project-SunUEFI/blob/main/docs/user/install-from-artifact.md#下载)获取同一版本的 `SunUEFI-ESP.zip` 和 `SunUEFI-Root-发行版.zip`，解压得到 `esp.sparse.img` 和 `root-发行版.sparse.img`。它们是 Android 稀疏镜像，在本流程中交给原厂 Fastboot 刷写，不要直接用 `dd`。
+* 按[下载说明](install-from-artifact.md#下载)获取同一版本的 `SunUEFI-ESP.zip` 和 `SunUEFI-Root-发行版.zip`，解压得到 `esp.sparse.img` 和 `root-发行版.sparse.img`。它们是 Android 稀疏镜像，在本流程中交给原厂 Fastboot 刷写，不要直接用 `dd`。
+
+仓库里还有命令行安装器 `./build.sh install`（`tools/install_piano.py`），它提供 `inspect`、`plan`、`apply --execute` 三步。这个安装器目前按 `getprop ro.product.device` 等于 `piano` 校验设备，在 `miro` 上会被拒绝，所以本页按原厂 Fastboot 手动刷写。安装器适配 `miro` 后再用它。
 
 ## 刷写
 
@@ -28,12 +30,14 @@
    fastboot -s SERIAL reboot
    ```
 
-引导本身仍通过手机上的助手安装和维护，这里不处理。
+3. 手机重启回到 Android 后，在助手的 **启动** 页选 **UEFI** 和 **Linux**，保存并重启。
+
+引导本身仍通过手机上的助手安装和维护，这里不处理。合体 BOOT 没装好或已经被 HyperOS 更新覆盖时，先在 **维护** 页点 **重新安装引导**。
 
 ## 怎样确认成功
 
-手机重启回到 Android 后，在助手的 **启动** 页选 **UEFI** 和 **Linux**，保存并重启。Linux 首次启动会自动把根文件系统扩展到分区大小，蓝牙地址由系统自动读取。登录用户名是 `piano`，密码是 `piano123456`。
+重启后看到 Linux 桌面，就完成了更新。登录用户名是 `piano`，密码是 `piano123456`，桌面默认自动登录。`sunuefi_esp` 和 `sunuefi_root` 的容量由助手创建分区时决定，刷写不会改变分区大小。
 
 ## 出问题怎么办
 
-启动失败或想回 Android，见 https://github.com/slwyts/Project-SunUEFI/blob/main/docs/user/recovery.md 。
+启动失败或想回 Android，见[故障恢复](recovery.md)。

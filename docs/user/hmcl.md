@@ -20,6 +20,6 @@ Java 需要带适用于 ARM64 的 JavaFX。不要在系统里全局设置 `JAVA_
 
 ## 怎样确认生效
 
-临时加上 `-Dprism.verbose=true`，日志里会显示用的是哪条渲染管线。在 HMCL 3.17.0.359 和 Zulu Java 25.0.4.1 上，加参数前是 `SWPipeline`，加参数后是 `ES2Pipeline`，`glxinfo -B` 同时显示 Adreno 830v1 和 `Accelerated: yes`。这说明启动器走了 GPU 渲染，不代表游戏帧率。
+临时加上 `-Dprism.verbose=true`，日志里会显示用的是哪条渲染管线。在 Redmi K80 Pro（`miro`）的 Adreno 830 上，HMCL 3.17.0.359 和 Zulu Java 25.0.4.1 加参数前是 `SWPipeline`，加参数后是 `ES2Pipeline`，`glxinfo -B` 同时显示 Adreno 830v1 和 `Accelerated: yes`。这说明启动器走了 GPU 渲染，不代表游戏帧率。
 
 JavaFX 里对应的实现是 [X11GLFactory.java](https://github.com/openjdk/jfx/blob/master/modules/javafx.graphics/src/main/java/com/sun/prism/es2/X11GLFactory.java)。

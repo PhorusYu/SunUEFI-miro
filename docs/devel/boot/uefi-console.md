@@ -1,14 +1,27 @@
 # UEFI 设置页面
 
-SimpleInit 提供触摸尺寸的图形菜单；TianoCore 设置页面使用 UEFI 文本控制台。
-在 3200×2136 屏幕上，默认 8×19 字形的 80×25 页面只占很小一块区域。
+SimpleInit 提供面向触摸的图形菜单；TianoCore 设置页面使用 UEFI 文本控制台。
+miro 的内屏是 1440×3200 竖屏（面板 `xiaomi,miro-o11u`，`o11u_42_02_0a_dsc_cmd`），
+GOP（UEFI 的图形输出协议）帧缓冲同样是 1440×3200。默认 8×19 字形的 80×25 页面在竖屏上只占上部一块区域。
 
-产品构建只为 GraphicsConsole 的字符绘制增加四倍缩放。该驱动内部使用
-800×534 的逻辑画布，把文本块放大到物理屏幕；公开 GOP 的模式和帧缓冲仍是
-3200×2136，SimpleInit、截图和操作系统使用原来的接口，不切换物理显示模式。
-80×25 字符区放大后约为 2560×1900。
+## 控制台缩放
 
-构建工作副本中的五组 HII 字符串加入 `zh-CN`，常用设置页面默认中文，
+产品构建只为 GraphicsConsole 的字符绘制增加两倍缩放。该驱动内部使用 720×1600 的
+逻辑画布，把文本块放大到物理屏幕；公开 GOP 的模式和帧缓冲仍是 1440×3200，
+SimpleInit、截图和操作系统使用原来的接口，不切换物理显示模式。
+80×25 字符区放大后约为 1280×950，横向接近满宽、纵向只占上部。
+
+倍率按实际 GOP 模式选择：1440×3200 用两倍，3200×2136 用四倍。后者是上游平板
+横屏布局的模式，miro 不会产生，保留在同一份驱动里只为共用源码。
+启动日志 `PIANO_CONSOLE_SCALE` 记录倍率、物理尺寸和逻辑尺寸。
+
+设置页在 PCD 里仍带着上游的 3200×2136 默认值
+（`PcdSetupVideoHorizontalResolution`／`PcdSetupVideoVerticalResolution`），
+而 miro 的 GOP 只有 1440×3200；设置页最终选用的模式需要在 miro 上核对。
+
+## 中文界面
+
+构建工作副本中的 HII 字符串加入 `zh-CN`，常用设置页面默认中文，
 技术设备名和未翻译的文字仍用英文。中文来自 Noto Sans CJK SC 的 16×19
 宽字符位图，通过标准 HII 字体包注册；构建记录源字体和生成文件摘要。
 没有修改固定的上游检出目录。
@@ -16,20 +29,20 @@ SimpleInit 提供触摸尺寸的图形菜单；TianoCore 设置页面使用 UEFI
 实体按键通过标准 `SimpleTextIn` 协议接入。按键设备同时安装
 `ConsoleInDevice` 标记，让标准控制台汇聚驱动能够找到它。进入设置页时，
 音量键映射上下移动，短按电源映射回车，同时按音量两键映射返回。
+菜单里的“固件设置”一项也直接进入同一页面，不需要外接键盘。
 
 源码位置：
 
 * `uefi/components/product-support/Library/ConsoleScale/`：缩放和中文翻译。
 * `tools/prepare_product_console.py`、`tools/prepare_product_ui.py`：在构建副本生成字形并接入 GraphicsConsole。
-* `tools/prepare_gui_profile.py`：默认语言。
+* `tools/prepare_gui_profile.py`：默认语言与设置页构建项。
 * `uefi/core/PianoKeys.c`：标准按键设备与映射。
 
-合体 BOOT 的实机检查确认四倍字号、常用菜单中文、音量键移动、电源键确认
-与双音量键返回均可使用。菜单、设置和 Shell 切换时保留同一个 Fastboot 服务。
-Shell 首次连接曾发生 bulk IN 响应停滞，重新连接行为仍需修正。
-磁吸键盘和触控板、触屏见后面两节。
+合体 BOOT 的实机检查确认菜单可见、可用音量键移动与电源键确认，常用菜单为中文。
+菜单、设置和 Shell 切换时保留同一个 Fastboot 服务。
+Shell 的第一次 bulk IN 响应可能停滞，重新连接行为还没修好。
 
-SimpleInit 的键盘、相对指针和触屏读取器始终注册，即使启动时尚无该设备。
+SimpleInit 的键盘和触屏读取器始终注册，即使启动时尚无该设备。
 每次读取先枚举标准协议，删除已经拔出的句柄；在 `TPL_CALLBACK` 内重新查找
 协议并读取，防止 USB 拔出在查询和调用之间释放接口。不再留下指向已退出
 SimpleInit 的协议安装通知。USB 键盘沿用 UsbKbDxe，固件设置和 Shell 沿用
@@ -39,183 +52,50 @@ SimpleInit 的协议安装通知。USB 键盘沿用 UsbKbDxe，固件设置和 S
 Shift+Tab 切换焦点，方向键在编辑状态保留各自方向，Home、End、Delete
 传给控件；每个键后向 LVGL 发送一次释放，连续相同按键不会合并。音量键
 仍可代替左右调节，电源键确认；输入框编辑时空格保留为空格。
+接 OTG 键盘时，右 Ctrl 加 `1` 到 `0`、`-`、`=` 输出 F1 到 F12，因此
+右 Ctrl + `=` 是 F12，可以进入固件设置。
 
-## 官方磁吸键盘与触控板
-
-固件在后台初始化键盘套里的 Nanosic WN8030 微控制器，音量键和电源键可立即
-使用。启动选项最多等待键盘初始化 3.5 秒；如果键盘就绪，则保留一秒供用户按键。
-确认键盘未连接后按原有窗口启动。手机实测键盘 MCU 在开机时约 1.57 秒就绪。键盘以标准
-`SimpleTextIn` 和 `SimpleTextInEx` 发布，并带 `ConsoleInDevice` 标记，
-SimpleInit、固件设置和 Shell 都通过标准控制台读到它。顶排没有功能键，
-右 Ctrl 加 `1` 到 `0`、`-`、`=` 输出 F1 到 F12，与 Linux 相同，因此
-右 Ctrl + `=` 是 F12，可以进入固件设置。Caps Lock 灯跟随锁定状态，
-按键不自动连发。实机已确认 MCU 固件校验、键盘套连接识别、运行命令和
-固件设置中的物理按键操作；触控板移动、点击及拔插后的输入恢复还需上机检查。
-
-触控板以标准 `SimplePointer` 发布：单指移动光标，轻点一下是左键，
-按下触控板是左键或右键。它不作为绝对坐标设备发布，因为菜单会把绝对
-坐标当成触屏点按。SimpleInit 按“移动量 × `gui.mouse_scale` ÷ 分辨率”
-换算光标，触控板报告的分辨率为 1，一个计数移动一个像素，横向划过整块
-触控板约等于屏幕宽度；纵向计数按物理尺寸换算成与横向相同的比例。
-
-初始化顺序与 Linux 7.3 的 `hid-nanosic-wn8030` 驱动一致：打开 QUP1
-wrapper 与 SE6 的时钟，GPIO56/57 复用到 SE6；GPIO188 复位和 GPIO3 睡眠
-（均低有效）先保持有效，经 RPMh 先打开 L11B 1.8 V，再打开 L14B 3.3 V；
-释放复位，等待 500 ms 让 bootrom 启动，释放睡眠，确认 bootrom ID 为
-`0xC8`、状态为 0，下载 RAM 固件（头部和每包 503 字节的代码，每次写入后
-等待 3 ms），校验状态为 3 后启动固件，然后在 GPIO97 的上升沿读取 68 字节
-报告。固件启动后先查询 MCU 版本并发送键盘上电命令，不等待连接报告才上电。
-键盘接上时发送打开触控板和键盘供电的命令，此后每 12 秒重发键盘
-供电请求。初始化由共享事件循环推进；开机时按下一包的到期时间等待，不额外
-凑整到毫秒。每次只推进一步，USB 和触控仍能在键盘传输之间处理事件。
-
-帧头按原厂解析：屏蔽首字节最高位后必须为 `0x57`，第三字节只接受
-`0x39`、`0x4a`、`0x5b`、`0x6c`。一帧可以连续包含多个报告；ID 为零表示
-报告结束，后面未使用的缓冲区不要求清零，与 Linux 驱动的停止条件一致。
-报告大小和触点范围继续逐项检查，截断
-或不支持的报告不会提交半帧按键。`PIANO_POGO_INPUT` 汇总接受、拒绝、连接
-状态和命令结果，不记录认证材料。
-
-连接状态和供电状态分别来自状态字节的 bit 0、bit 1。物理断开时立即清空按键、
-释放触控板按钮，不等供电位一起归零；接上但尚未供电时也会发起上电请求。
-
-帧头、连接状态、MCU 版本请求和上电命令对照原厂 `nanosic_driver.ko` 的
-`Nanosic_i2c_parse`、`Nanosic_i2c_specified_packets_detect`、
-`Nanosic_803_firmware_version_read` 与 `keyboard_resume_work`：版本请求发往
-`0x18` 路由，供电命令为 `0x25 = 1`。参考模块取自
-`OS3.0.309.0.WPYCNXM` 官方 OTA，提取时核对每项操作及完整 `vendor_dlkm`
-分区摘要；运行固件仍使用清单中的 `OS4.0.6.0.XPYCNXM` MCU 文件，没有换回
-旧固件。版本查询不属于键盘认证，也不能证明物理输入已经正常。
-
-传输使用 SE6 的 GENI I²C FIFO 接口，1 MHz，由 CPU 轮询，不使用 DMA，
-所以不新增 SMMU 上下文。SE6 必须已经由引导程序载入 I²C 协议固件并开放
-FIFO 接口；如果它只开放 GSI 接口，固件只读取状态、不改动它，键盘在 UEFI
-中不可用，Linux 照常使用。MCU 的 RAM 固件来自仓库内的
-`vendor/firmware/piano-keyboard/MCU_Upgrade.bin`，也就是 Linux 根系统使用
-的同一文件；`tools/prepare_product.py` 按该组件的清单核对后生成头文件嵌入
-固件，生成文件不提交。
-
-任何一步失败，固件立即释放已经占用的资源，不发布输入设备，只保留音量键
-和电源键。RAM 日志中的 `PIANO_POGO_UNAVAILABLE` 写明失败步骤和原因，
-例如 `se6-gsi-only`、`boot-id`、`verify` 或 `transport`；`PIANO_POGO_SE6`
-记录 SE6 的协议、FIFO 设置和时钟频率，`PIANO_POGO_READY` 和
-`PIANO_POGO_COVER` 记录接入和键盘连接。没有键盘时 MCU 照常启动，只是没有
-按键输入。
-
-进入 Linux 前，固件卸载输入协议，按 Linux 关机顺序让 MCU 进入睡眠
-和复位，等待 10 ms，恢复 L14B、L11B 的原 RPMh 投票，恢复引脚和 GPIO97
-的中断配置，恢复 SE6 寄存器，最后释放本固件持有的时钟引用。Linux 驱动
-探测时会重新上电、复位并下载固件，看到的状态与其他启动方式相同。这条
-路径不使用 DMA，也没有 SMMU 上下文。SE6 的主、次序列器均空闲后才恢复寄存器；次序列器仍在运行时不尝试取消它。SE6 停止或寄存器恢复失败时，不再关闭板级电源、引脚和时钟，保留它们直到重新启动。`PIANO_POGO_RELEASE` 列出没有恢复的项目；输入协议、引脚、电源或时钟未能安全退出时拒绝交接，保留资源并显示恢复操作。
-
-源码位置：
-
-* `uefi/components/pogo-product/`：资源占用与释放、MCU 下载格式、启动状态机和输入协议。
-* `uefi/core/PianoGeniI2cPio.c`：GENI I²C FIFO 传输，所有等待都有时限。
-* `uefi/core/PianoPogoReport.c`、`uefi/core/PianoPogoInput.c`：报告解析、按键映射和触控板指针。
+上游平板键盘套的 MCU 通路（`uefi/components/pogo-product/`、
+`uefi/core/PianoPogoReport.c`）作为共用源码保留。miro 没有这类配件，
+本文不再展开；没有键盘套时该通路不发布输入设备，实体音量键和电源键照常可用。
 
 ## 触屏
 
-屏幕的 NT36532E 是触控与显示一体的芯片，没有内置触控固件。固件在后台
-给它下载触控固件，完成后触屏以标准 `AbsolutePointer` 发布，坐标范围与 3200×2136 横屏画布相同，SimpleInit 直接用它点按。
-只跟踪一个触点，按标准协议分别报告按下、移动和抬起；抬起保留最后坐标，
-不修改坐标制造新事件。SimpleInit 同时检查坐标和按钮状态。硬件 SPI 与
-GPI DMA 传输已接入源码，GPI 初始化和固件解析已经上机检查；SPI 传输、
-芯片识别、整帧数据与菜单点按尚未跑通。
+miro 的触控芯片是 FocalTech FT3683，挂在 `spi@a88000`（`focaltech_ts@0`）上。
+固件用 TLMM GPIO 位操作 SPI 读点，坐标就是 1440×3200 竖屏，以标准
+`AbsolutePointer` 发布，SimpleInit 直接用它点按，不需要绝对坐标以外的换算。
 
-初始化严格按 Linux 7.3 `nt36xxx` 驱动在“没有可跟随的 DRM 面板”时的探测
-顺序进行，这正是屏幕已由引导程序点亮时的情形：写 `0x7FFF80 = 0x5A`
-做引擎复位，等 10 ms；依次用三组芯片 ID 寄存器读取并匹配 NT36532，每组
-最多 5 次，每次先做 bootloader 复位；读 `ENB_CASC` 判断单芯片或级联；
-然后执行 `nvt_download_firmware_hw_crc`：bootloader 复位，写 ILM/DLM 的
-目标地址、长度和 CRC，打开自动复制，按 512 字节分块写入全部分区，等待
-自动复制完成，打开固件 CRC 校验，置 `BOOT_RDY`，确认复位状态在
-`0xA0`–`0xAF`，失败时整体重试，共 3 次；最后读取帧长度和固件信息，等待校准
-状态 `0xA3` 后，按原厂 `DATA_MODE_53` 发送 active 扫描命令并等待确认。
-与 Linux 驱动一样，不操作任何复位 GPIO、稳压器或面板命令。
+* 引脚：MISO 40、MOSI 41、CLK 42、CS 43；AVDD 114、RESET 161、IRQ 162。
+* 每次从寄存器 `0x01` 读 14 字节；`mode 0` 与 `mode 2` 两种上报格式，
+  高 2 位事件字段区分按下、移动和抬起，单点上报，抬起保留最后坐标。
+* 原始坐标先夹到 1439×3199，再换算成 `AbsolutePointer` 的 0..65535 量程。
+* IRQ 读 GPIO162 的边沿状态，置位时清掉再读；没有边沿也逐次轮询，
+  菜单推进期间不依赖中断。
+* 退出时按启动前保存的 mux、输出方向、AVDD、复位和 IRQ 配置恢复，
+  不向触控芯片发送关机命令；Linux 的 `focaltech-ft3683-spi` 探测会重新初始化。
+* 日志 `SUNUEFI_MIRO_TOUCH` 汇总状态、芯片 ID、帧数、事件数、坏帧和传输次数，
+  `SUNUEFI_MIRO_TOUCH_ID` 记录读到的芯片 ID。
 
-触控固件按 GPIO100（触控 lcd-id）选择：0 用
-`novatek/novatek_nt36532_piano_fw_csot.bin`，1 用
-`novatek/novatek_nt36532_piano_fw_boe.bin`，与 Linux 设备树的
-`firmware-name` 顺序相同。两份文件来自仓库内的
-`vendor/firmware/piano-touch`，`tools/prepare_product.py` 按该组件的清单
-核对后嵌入，`PIANO_TOUCH_FIRMWARE` 日志记录所选文件的 SHA-256。
+现有记录里还没有 miro 上的点按实测。判读方式是点按菜单后在 ramlog 里看
+`frames`／`events` 是否增长、`bad` 是否稳定；`bad` 持续增长说明读帧失败，
+而不是坐标换算问题。
 
-SE2 只开放 GSI 接口，传输使用 GPI1 的 AP 通道，不访问曾引发异常的
-`SE+0x2008` 安全配置窗口。GPIO40/41/42/43 复用为模式 0、8 位的硬件 SPI，
-频率不超过原厂设备树给出的 19.2 MHz。运行时通过 GPIO162 的上升沿锁存状态
-读取一帧原始矩阵；没有锁存事件时低频轮询。一次片选读取完整帧，仍须通过
-整帧校验，校验失败的帧不产生点按。
-矩阵的头部和全部采样值都必须位于校验覆盖范围内；固件分区按实际下载的
-`size + 1` 字节检查源文件和 24 位 SRAM 地址范围，CRC 的四字节读取也单独
-检查边界，拒绝截断分区和地址回绕。
+上游平板的 NT36532 触控固件下载与 GPI DMA 通路
+（`uefi/components/touch-product/`、`vendor/firmware/piano-touch/`）仍在源码中
+供追溯，miro 构建不使用这条通路。触控笔与压感不在 miro 的支持范围内。
 
-GPI 配置来自原厂最终设备树和 `GpiDxe`，描述符格式、SPI 命令及启停顺序对照
-Linux `drivers/dma/qcom/gpi.c` 与 `drivers/spi/spi-geni-qcom.c`。全双工 GO
-描述符按原厂 `spi-msm-geni` 填写实际接收字数；8 位传输中字数等于字节数。
-错误记录寄存器只在全局错误中断置位时表示当前故障，空闲时的非零残留值不能
-独立阻止初始化。确认通道空闲并接入本固件的 SMMU 域后，按原厂初始化顺序清理
-旧记录；运行中的全局和通用错误中断仍立即停止传输。
-通道配置的状态、执行环境编号和通道编号由硬件只读提供，配置与恢复读回时只比较
-可写字段；这些位非零不表示写入失败。事件环及收发环的地址、长度与协议字段仍逐项核对。
-通道和事件环的配置只在分配期间有效，释放后不再回写这些寄存器；
-退出时恢复共享中断设置和串行引擎配置，不把已释放的环重新描述给硬件。
-先用已有的
-异常保护读取 AP 通道状态，只有通道和事件环未占用时才建立自己的 SMMU
-映射。GPI 通过 SID `0xB6` 读取描述符环和写入事件，GENI 串行引擎通过
-SID `0xA3` 访问数据缓冲区；原厂 `spi-msm-geni` 也分别使用 GPI 设备和
-QUP wrapper 的 DMA 映射。XBL `NAMEDNODE_QUP1` 的输入 `0x03000001`、
-`0x03000004` 分别对应这两个 SID。固件将两条路径接入同一受控域，共用页表，
-退出前核对并解除两条映射，只恢复它们原先未启用的路由槽位。页表和五份 DMA
-缓冲区复用共享内存管理代码，不假定设备地址等于物理地址。
-完成事件必须同时匹配通道、描述符地址、字节数和成功状态；全双工
-读取须收到发送、接收两条通道的完成事件，不能只凭接收环读指针前移就返回数据。
-GPI 全局或通用错误中断置位时，本次传输失败，并记录错误信息，不重新提交描述符。
-停止失败则保留内存和时钟并拒绝启动系统。
+## 启动项
 
-算法移植自 `piano-touch-view`：锁定非笔的
-主帧类型，取 32 帧中值作基线，去除行列共模噪声，在 3×3 邻域找超过阈值
-200 的峰并求加权质心，再映射到屏幕坐标（Y 轴翻转）；静止时基线缓慢跟随
-漂移。pump 只在等待事件和菜单刷新时推进触屏：下载期间每次写一个分块，之后每次最多读一帧。
-固件先处理已排队的 USB 事件，再在传输或分区写入的批次之间读取磁吸键盘、
-触控板和触屏。界面仍可操作；切换到其他引导界面、启动系统或重启，要等当前
-写盘和回复结束。仅向内存下载、还未写盘时，用户可以手动重启。
-
-失败时固件释放已占用的资源，不发布触屏，`PIANO_TOUCH_UNAVAILABLE` 写明
-步骤和原因，例如 `chip-id`、`firmware-start` 或
-`transport`；`PIANO_TOUCH_SE2`、`PIANO_TOUCH_CHIP_ID`、
-`PIANO_TOUCH_DOWNLOAD`、`PIANO_TOUCH_READY` 记录各阶段结果。连续出现看门狗
-帧时按 Linux 的做法重新下载。
-`oem ramlog` 重新输出保存的失败步骤、原因和 GPI 传输状态，即使初始化日志已被后续输出覆盖，也能定位失败位置。
-
-进入 Linux 前，触屏先于 USB 和 UFS 退出：卸载触屏协议，停止并释放
-GPI 通道和事件环，确认 SE2 空闲，复核 SMMU 路由仍属于本驱动后恢复寄存器、
-释放 DMA 映射和缓冲区，解绑
-SMMU 域，并恢复它占用前的无效路由条目。其他设备的路由必须保持不变，
-解绑前重新读取并确认路由、页表和其他设备的上下文未变，以便 USB 和 UFS
-随后按各自的启动状态关闭。最后恢复引脚、GPIO162 中断配置和
-时钟引用。不向触控芯片发送关机命令，Linux 探测时会再次复位并下载固件。
-没有恢复的项目会写入 `PIANO_TOUCH_RELEASE`，并阻止控制权交给系统。
-
-源码位置：
-
-* `uefi/components/touch-product/PianoTouchService.c`：资源占用与释放、探测与下载状态机、`AbsolutePointer`。
-* `uefi/components/touch-product/PianoGeniSpiGpi.c`：硬件 SPI、GPI DMA 描述符与完成检查、安全停止。
-* `uefi/components/touch-product/PianoTouchNvt.c`：固件分区解析与芯片表。
-* `uefi/components/touch-product/PianoTouchMatrix.c`：原始矩阵到触点。
-
-## 启动项与横屏
-
-SimpleInit 默认旋转改为 0°，使用 GOP 的 3200×2136 横屏画布。界面旋转由
-SimpleInit/LVGL 处理，物理显示模式保持原样；实机已确认横屏显示。
+SimpleInit 默认旋转 0°，直接使用 GOP 的 1440×3200 竖屏画布，与触屏坐标一致。
+界面旋转由 SimpleInit/LVGL 处理，物理显示模式保持原样。
 
 产品驻留核心在 BDS 的控制台初始化完成后启动，先恢复变量和安装安全退出协议。
 普通自动启动先消费 `BootNext`，再按 `BootOrder` 读取 `Boot####` 的设备路径。
 如果 `BootNext` 的长度不符合 UEFI 规范，忽略它并沿用 `BootOrder`。
 如果一次性请求来自无法写入的变量快照，固件保留该请求并沿用 `BootOrder`，
 避免每次重启都执行同一个一次性启动项；仍可手动选择该项。
-如果保存时才遇到空间用尽或写保护，固件也沿用 `BootOrder`。交接前冻结变量写入，
-并继续核验文件系统已卸载、存储和 DMA 已退出。底层存储故障仍会阻止交接。
+如果保存时才遇到空间用尽或写保护，固件也沿用 `BootOrder`。跳转到内核前冻结变量写入，
+并继续核验文件系统已卸载、存储和 DMA 已退出。底层存储故障仍会阻止跳转。
 从 SimpleInit 选“启动 Linux”时，沿用系统启动顺序，但跳过 SimpleInit 自身，
 也不消费为下次开机设置的 `BootNext`。没有指定文件的设备启动项由上游库尝试标准后备文件，
 不绑定某个加载器名称或分区标签。产品安装的 systemd-boot 继续发现
@@ -235,7 +115,7 @@ UKI 内含内核、initramfs、DTB 和参数，systemd-stub 调用 Linux EFI stu
 任何文件：目录由固件创建，修改后的设置由 SimpleInit 自动保存。
 静态配置里的默认值不会整份复制到用户文件。
 
-默认中文、横屏、DPI 600，开启动画；菜单显示后无操作五秒自动启动，
+默认中文、旋转 0°（竖屏）、DPI 600，开启动画；菜单显示后无操作五秒自动启动，
 按键、触摸或滚动取消自动启动。“启动 Linux”排在
 第一项并默认选中；Windows 沿用扫描 `EFI/Microsoft/Boot/bootmgfw.efi`
 的方式发现。菜单保留从文件启动、固件设置、UEFI Shell、文件管理器和
@@ -262,7 +142,7 @@ persist/sunuefi/
 变量文件包含普通非易失变量的名字、GUID、属性和数据。写入使用递增序号、
 CRC32 和两个交替副本；刷新后独立读回比较，再使用新的序号。启动时选择
 完整且序号最大的副本，通过标准 `SetVariable()` 恢复，不替换已经初始化
-的变量缓存。系统启动交接前完成保存并禁止新的非易失变量修改。退出 Boot
+的变量缓存。跳转到内核前完成保存并禁止新的非易失变量修改。退出 Boot
 Services 后不再访问 UFS，NV 写入返回不支持；带认证属性的 Secure Boot
 变量不通过这个普通文件后端持久化。
 
@@ -272,7 +152,7 @@ ext4 驱动用固定的 lwext4 源码读取变量文件、`persist/bluetooth/.bt
 Android 恢复。ext4 驱动在产品核心内部访问 UFS，UEFI 应用只能经文件接口写入
 变量快照。标准 Block I/O 和 Fastboot 不提供原厂 `persist` 的原始写入。
 文件系统先停止日志、卸载并同步，再停止 USB、UFS、SMMU 和时钟。
-存在未关闭文件或无法确认 DMA 已停止时拒绝系统启动交接，不强行释放。
+存在未关闭文件或无法确认 DMA 已停止时拒绝跳转到内核，不强行释放。
 
 lwext4 的固定来源在 [`config/uefi-ext4.json`](../../../config/uefi-ext4.json)，
 不编译分区或格式化工具。完整原始 `persist` 备份在
@@ -324,13 +204,13 @@ FAT 驱动返回 Unsupported，不发布 SimpleFileSystem。
 
 ## USB 复位与供电
 
-之前正常 BOOT 进入 UEFI 时，ABL 已关闭 PHY，DWC31 2.00a 的 `DCTL.CSFTRST` 持续置位，200 ms 后超时；只开控制器时钟或清除 SUSPHY／ENBLSLPM 不能恢复。
+正常 BOOT 进入 UEFI 时，ABL（原厂二级引导程序）已经关闭 PHY，DWC31 2.00a 的 `DCTL.CSFTRST` 持续置位，200 ms 后超时；只开控制器时钟或清除 SUSPHY／ENBLSLPM 不能恢复。
 
 `PianoUsbPhy.c` 按同机 `mu_wide_platforms` 的 UsbConfigDxe 和原厂 XBL 表初始化 M31／QMP PHY，并通过原厂 RPMh 协议申请 `ldod2`、`ldog3`、`ldof1`、`ldob5`、`ldob15` 供电。中继器原先虽有使能位，但 `FD08=00`，缺少供电；补齐后正常 BOOT 可枚举，`CSFTRST` 在 20 ms 内完成。
 
-PHY 是 8 位寄存器，32 位读取会复制字节，例如写入 `1` 返回 `0x01010101`。退出时按有效位校验，不能把这种正常读回误报为失败。设备核心先停止 DMA、释放缓冲并撤销 SMMU，再停 PHY、恢复 RPMh 原投票和归还时钟；任何一步无法确认完成仍拒绝启动交接。
+PHY 是 8 位寄存器，32 位读取会复制字节，例如写入 `1` 返回 `0x01010101`。退出时按有效位校验，不能把这种正常读回误报为失败。设备核心先停止 DMA、释放缓冲并撤销 SMMU，再停 PHY、恢复 RPMh 原投票和归还时钟；任何一步无法确认完成仍拒绝跳转。
 
-合体 BOOT 已完成身份、日志、3200×2136 截图读取和 Fastboot 普通重启，
+合体 BOOT 已完成身份、日志、1440×3200 截图读取和 Fastboot 普通重启，
 重启后重新枚举并启动原有 Linux。Linux 保留日志记录 PHY 停止、15 项供电
 恢复及 UFS／USB 资源退出成功。
 
@@ -382,11 +262,11 @@ QMP PHY 高速通道。新方向配置失败时，恢复原通道后允许 USB 2
 
 从内部存储启动时，USB 服务在加载引导文件之前退出主机模式。还有文件或驱动占用
 U 盘时，固件返回菜单并提示拔下设备后重试。从 U 盘启动时，主机会话保持到引导程序
-完成文件读取并调用 `ExitBootServices`。程序在交接前返回时，恢复 Type-C 角色检测。
+完成文件读取并调用 `ExitBootServices`。程序在跳转前返回时，恢复 Type-C 角色检测。
 
 退出主机模式时，先断开 XhciDxe 及其上层驱动，确认 PCI I/O 层没有剩余映射和分配，
-停止并复位 xHCI，撤销中转区映射，再恢复 DWC3 寄存器。系统交接还会关闭 SMMU、
-PHY 和时钟。无法确认 DMA 已停下时，固件保留资源并拒绝交接。
+停止并复位 xHCI，撤销中转区映射，再恢复 DWC3 寄存器。跳转到内核时还会关闭 SMMU、
+PHY 和时钟。无法确认 DMA 已停下时，固件保留资源并拒绝跳转。
 
 日志里 `SUNUEFI_USB_TYPEC`、`SUNUEFI_USB_ROLE`、`SUNUEFI_USB_HOST_*` 记录
 检测结果、切换过程和 xHCI 能力寄存器。主机模式下 UEFI Fastboot 不在线，

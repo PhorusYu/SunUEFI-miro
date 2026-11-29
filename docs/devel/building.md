@@ -17,7 +17,7 @@ GitHub Actions 使用 `ubuntu-26.04` 运行主机检查，用 `ubuntu-26.04-arm`
 
 ```sh
 ./build.sh sources     # 取得固定版本的上游子模块，不递归下载测试数据
-./build.sh check       # 主机检查，不需要平板
+./build.sh check       # 主机检查，不需要手机
 ```
 
 上游源码放在 `upstream/`，固定在指定提交。本地修改在 `patches/`、`uefi/`、`linux/`、`tools/`。构建在 `build/` 下的副本里应用补丁，不要改构建副本。
@@ -46,14 +46,14 @@ docker run --rm -v "$PWD:/workspace" -w /workspace sunuefi-builder bash -euc '
   python3 -m venv .venv
   source .venv/bin/activate
   python -m pip install -r requirements-build.txt
-  ./build.sh uefi
+  ./build.sh uefi --target miro
   ./build.sh module
 '
 ```
 
-`./build.sh uefi` 使用 `vendor/piano` 的板级输入和 `patches/firmware`，输出 `artifacts/product/PianoUEFI-product.img` 和 `manifest.json`。完整 UEFI 构建还需要本地提取的原厂材料，见[本地输入](local-inputs.md)。
+`./build.sh uefi --target miro` 使用 `vendor/miro` 的板级输入和 `patches/firmware`，输出 `artifacts/product/MiroUEFI-product.img` 和 `manifest.json`。镜像文件名跟随 `SUNUEFI_TARGET`：不带 `--target` 时仍沿用历史名 `PianoUEFI-product.img`，打包脚本 `tools/package/release.py` 目前也按这个名字取件。完整 UEFI 构建还需要本地提取的原厂材料，见[本地输入](local-inputs.md)。
 
-`./build.sh module` 读取刚构建的产品，编译前置选择器和六个静态 ARM64 工具，生成 `artifacts/android/SunUEFI-Piano-版本.zip`、`manifest.json` 和 `SHA256SUMS`。它不需要手机、原厂 BOOT 或私有采集目录，Android 内核在模块安装时从设备当前 BOOT 提取。默认从经过签名校验的 Debian ARM64 软件包准备编译用的 sysroot，不执行其中的 ARM64 程序。输入和安装行为见 [Android 引导助手](boot/android-module.md)。
+`./build.sh module` 读取刚构建的产品，编译前置选择器和八个静态 ARM64 工具，生成 `artifacts/android/SunUEFI-Miro-版本.zip`、`manifest.json` 和 `SHA256SUMS`。它不需要手机、原厂 BOOT 或私有采集目录，Android 内核在模块安装时从设备当前 BOOT 提取。默认从经过签名校验的 Debian ARM64 软件包准备编译用的 sysroot，不执行其中的 ARM64 程序。输入和安装行为见 [Android 引导助手](boot/android-module.md)。
 
 合体 BOOT 的底层工具单独提供：
 
@@ -76,7 +76,7 @@ docker run --rm -v "$PWD:/workspace" -w /workspace sunuefi-builder bash -euc '
 
 源码是 `linux/bsp/topology/miro.m4`，默认输出 `build/miro-audio/Xiaomi Redmi K80 Pro-tplg.bin`。可用 `--output /path/to/file.bin` 更改输出位置。命令只构建拓扑；手机使用的固件路径为 `/lib/firmware/qcom/sm8750/Xiaomi Redmi K80 Pro-tplg.bin`，对应 UCM2 配置在 `linux/bsp/common/usr/share/alsa/ucm2/Qualcomm/sm8750/Xiaomi-Redmi-K80-Pro/`。
 
-下面的多发行版完整系统流程沿用 miro 构建配置，不能直接作为 miro 安装步骤。
+下面的流程里，Debian GNOME 是 miro 的默认系统；Nyarch、Arch Denial 和 SteamOS 仍是实验目标，能不能日常用取决于各自的已知问题。
 
 ## 完整系统
 
@@ -120,7 +120,7 @@ Debian ARM64 `systemd-boot-efi` 包；默认 BLS 构建不需要 ukify 或 stub�
 单独提取的文件可通过 `--stub`、`--systemd-boot` 指定，`--ukify` 指定打包工具。
 
 initramfs 的 BusyBox、分区识别工具和依赖库也由 `config/release.json` 固定并校验，
-在临时目录解包，不从各发行版根系统取库。内核模块和键盘固件使用共享产品的同一份输入，
+在临时目录解包，不从各发行版根系统取库。内核模块和设备固件使用共享产品的同一份输入，
 因此同次构建的系统可以使用同一个启动镜像。
 
 基础系统已经构建过时，用 `./build.sh release-rootfs --resume` 更新内核、硬件包和配置，不重建桌面根。
@@ -217,7 +217,7 @@ Valve 的包数据库，再开始编译覆盖包。
 相机源码或构建器的静态库更新后，如果生成的文件与已发布的包不同，就提升
 `revision`。同一版本不覆盖不同文件，旧包仍可用于回退。
 
-本地和 GitHub 的完整构建走同一个 `release-rootfs` 入口。默认系统包含中文界面、拼音输入法、Chromium、GNOME 动画、蓝牙地址自动初始化和触控笔组件。根系统生成后会检查这些软件包和必需文件，结果记录在 `manifest.json` 的 `default_system`，缺少任何一项构建就失败。
+本地和 GitHub 的完整构建走同一个 `release-rootfs` 入口。默认系统包含中文界面、拼音输入法、Chromium、GNOME 动画和蓝牙地址自动初始化。根系统生成后会检查这些软件包和必需文件，结果记录在 `manifest.json` 的 `default_system`，缺少任何一项构建就失败。
 
 Debian 只构建 sid，不混用 stable 或 backports。`release-rootfs` 从独立的 sid 构建根编译 sensors、FFmpeg 和桌面包，再将对应的原生包装入镜像。CI 保留编译缓存，但按 sid 配置和构建器区分缓存，并由软件包构建器检查所选源码版本后复用。
 
@@ -251,7 +251,7 @@ miro 的原生硬件包，源码和扩展选择在 `config/nyarch.json`。
 
 构建 Nyarch 和 Arch Denial 时，从 `config/nyarch.json` 指定的同一个 Arch Linux ARM
 镜像取索引和软件包，避免从一个镜像拿索引，再去另一个镜像找对应的包。
-安装后的官方镜像列表不变。SteamOS 的构建细节见 SteamOS ARM64（原文件未收录）。
+安装后的官方镜像列表不变。SteamOS 的构建由 `tools/build_steamos_rootfs.py` 驱动，本仓库不为它另写一页说明。
 
 两种 Denial 产品镜像从 SunUEFI 签名源安装接入 SensorProxy 的合成器。
 Debian 从 [Denial 签名源](https://github.com/denialwm/denial/blob/main/docs/INSTALL.md#repository-trust-paths)
@@ -305,28 +305,12 @@ sudo ./build.sh mesa build/mesa-steamos --format pacman --rootfs build/distros/s
 
 两种产品构建都会检查 Mesa 源码、完整驱动选项和 ARM64 包。CI 分别缓存原生包；复用前核对来源、配方与包摘要，安装后重新检查 ELF 和目标系统的依赖，避免把不匹配的滚动发行版缓存带入镜像。
 
-各产品由 APT 或 pacman 安装键盘套、显示校准、触屏和指纹固件包，组装时核对包归属、
-文件大小和 SHA256。`piano-firmware-keyboard` 和 `piano-firmware-touch` 随共用
-设备包发布到 APT 和 `sunuefi`，SteamOS 也从共用仓安装。显示包随 CI 共用设备
-产物提供，指纹包在组装时从固定固件清单构建；这两个包不上传软件源。其余设备
+各产品由 APT 或 pacman 安装显示校准和触屏固件包，组装时核对包归属、
+文件大小和 SHA256。`piano-firmware-touch` 随共用设备包发布到 APT 和 `sunuefi`，
+SteamOS 也从共用仓安装。显示包随 CI 共用设备产物提供，不上传软件源。其余设备
 固件仍按 `vendor/firmware/` 下的组件清单校验后安装。
 
-### 单独构建的软件包
-
-仅在需要指纹诊断时构建、安装 `piano-fingerprint-tools`。使用当前
-内核导出的头文件目录（其下有 `include/linux/tee.h`）：
-
-```sh
-./build.sh bsp package --fingerprint-tools build/runtime/uapi \
-  --target debian --format deb --output build/fingerprint-tools/debian
-./build.sh bsp package --fingerprint-tools build/runtime/uapi \
-  --target arch --format pacman --output build/fingerprint-tools/pacman
-```
-
-Debian 用 `apt install ./路径.deb`，Arch 和 SteamOS 用
-`pacman -U ./路径.pkg.tar.zst`。运行 `piano-fingerprint-ctl --help`
-不访问传感器；日常指纹功能不需要这个包。新版设备配置包会清理由旧镜像
-复制且未被修改的旧工具，保留管理员自己的副本和已有的指纹登记。
+### 单独构建的板级文件与软件包
 
 CPU 型号由 `linux/dts/piano-cpu-model.dtso` 给八个 CPU 节点加标准 `model` 属性，内核补丁把它输出为 `/proc/cpuinfo` 的 `model name`，让 GNOME 显示 Snapdragon 8 Elite。MIDR、核心拓扑、时钟和板型号保持原值。
 
@@ -346,18 +330,16 @@ CPU 型号由 `linux/dts/piano-cpu-model.dtso` 给八个 CPU 节点加标准 `mo
 | --- | --- | --- |
 | Linux 内核与模块 | Debian 的 `bindeb-pkg` 和 Arch 的 `pacman-pkg` 原生包 | 随包安装并维护匹配的模块，由元包选择最新版本 |
 | 设备树 | 组合板级 DTB、overlay 和绑定转换，按内核版本打包 | 生成启动文件时选取同版文件，逐步收敛到内核源码中的板级设备树 |
-| Linux 设备固件 | 键盘套、显示校准、触屏和指纹通过[原生包](../../linux/bsp/README.md#设备固件包)安装，其他固件仍由组装脚本安装 | 发行版提供通用固件，设备包补齐板级固件 |
-| ALSA UCM、udev、笔校准及音频拓扑 | 成品安装 `piano-device-config` 和 `piano-audio-topology` | 开源拓扑随独立包更新，剩余硬件运行文件继续按组件打包 |
+| Linux 设备固件 | 显示校准和触屏通过[原生包](../../linux/bsp/README.md#设备固件包)安装，其他固件仍由组装脚本安装 | 发行版提供通用固件，设备包补齐板级固件 |
+| ALSA UCM、udev 及音频拓扑 | 成品安装 `piano-device-config` 和 `piano-audio-topology` | 开源拓扑随独立包更新，剩余硬件运行文件继续按组件打包 |
 | Mesa、FFmpeg | 已有 Debian 和 pacman 原生包 | 保留目标发行版完整配方、功能和 ABI，按软件源正常更新 |
 | 传感器 | Debian 提供六个原生包；Nyarch 与 SteamOS 共用 `piano-sensors`，FastRPC、libssc 和 SensorProxy 按各自的库接口打包 | 继续通过标准 SensorProxy 接口提供照度和姿态 |
 | PipeWire | Debian、Arch Linux ARM 和 SteamOS 分别重建原生同版包组 | 保留发行版的依赖关系，升级到包含修复的上游版本后删除回移 |
-| 指纹 | libfprint／fprintd 使用目标发行版包，设备权限和模板目录配置归 `piano-device-config`，固件独立打包 | 诊断工具独立打包，标准认证结果仍取自 libfprint／fprintd |
-| 相机 | 两种包管理器安装 `piano-camera`；`v4l2loopback` 随匹配内核安装 | 标准 libcamera 路径接管后移除过渡服务 |
-| 笔及诊断工具 | `piano-device-config` 安装笔的 BlueZ 服务和依赖；诊断工具仍由构建脚本复制 | 开发工具独立打包，不成为笔输入的依赖 |
+| 相机 | 两种包管理器安装 `piano-camera`；`v4l2loopback` 随匹配内核安装 | 主摄仍在 bring-up，出图后由标准 libcamera 路径接管并移除过渡服务 |
 | GNOME／KDE／SteamOS 组件 | Mutter、GDM、GSD、libwacom、Gamescope 等已有原生包，默认设置和会话文件仍有 overlay | 通用修复维护一份补丁，设备配置与产品默认值分开，不覆盖用户设置 |
 
-Linux 设备固件包括 ADSP、CDSP、Goodix 签名程序及模型、ath12k、蓝牙、GPU、
-VPU、内屏、键盘和触屏文件，来源由 `config/release.json` 和组件清单记录。
+Linux 设备固件包括 ADSP、CDSP、ath12k、蓝牙、GPU、
+VPU、内屏和触屏文件，来源由 `config/release.json` 和组件清单记录。
 原厂固件的许可与再分发条件需逐项核对，不能由本项目源码许可覆盖。
 通用 Adreno 固件由 Debian 的 `firmware-qcom-soc` 和 Arch Linux ARM、Valve
 SteamOS 的 `linux-firmware-qcom` 提供。原厂 AQE、SQE 与这些公开版本不是同一份
@@ -491,8 +473,8 @@ Arch 默认不生成可选的 `fallback` initramfs；它包含同一内核的更
 发行版约定，升级保留密码、机器身份、配对、游戏和用户修改。
 普通用户空间组件只依赖实际使用的接口与库版本，不因内核重新构建就全部重编。
 
-软件包管理与硬件接口标准化分别完成。把现有相机 daemon／loopback 或指纹
-UIO 后端打成原生包，不等于标准 CAMSS／libcamera 或上游指纹控制模型已经完成。
+软件包管理与硬件接口标准化分别完成。把现有相机 daemon／loopback 打成原生包，
+不等于标准 CAMSS／libcamera 已经打通。
 源码和配方随包可取得，通用补丁被上游收录后删除本地副本。
 
 R2 软件源顶层为 `apt/`、`pacman/`、`keys/`，公开入口是
@@ -530,8 +512,8 @@ pacman 数据库和分离签名是不同对象，发布期间可能短暂验签�
 
 | 目录 | 内容 |
 | --- | --- |
-| `artifacts/product/` | `PianoUEFI-product.img` 和 `manifest.json` |
-| `artifacts/android/` | 引导助手模块 `SunUEFI-Piano-版本.zip`、`manifest.json`、`SHA256SUMS` |
+| `artifacts/product/` | `MiroUEFI-product.img`（`--target miro`）和 `manifest.json` |
+| `artifacts/android/` | 引导助手模块 `SunUEFI-Miro-版本.zip`、`manifest.json`、`SHA256SUMS` |
 | `artifacts/kernels/release/` | 内核 Image、模块和 `manifest.json` |
 | `artifacts/release/` | `package` 的输出：`esp.img`、`root.ext4.img` 和 `manifest.json` |
 | `artifacts/fastboot-sparse/` | 稀疏版 `esp.img`、`root.ext4.img`，以及 `manifest.json` 和 `SHA256SUMS` |

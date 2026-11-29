@@ -52,9 +52,9 @@ Linux 基线为上游稳定版 `v7.3.3`。miro 的公开硬件适配来自
 
 ## 内屏低分辨率与硬件缩放
 
-内屏低分辨率由 DPU 的 SSPP 缩放到 `3200×2136`，DSI、DSC 和面板
-继续使用相同刷新率的原生时序。支持的尺寸、刷新率和标准属性见
-分辨率与刷新率。
+内屏低分辨率由 DPU 的 SSPP 缩放到 `1440×3200`，DSI、DSC 和面板
+继续使用相同刷新率的原生时序。内屏是 1440×3200、120 Hz 的固定面板，
+模式表由面板驱动直接给出，桌面按标准 DRM 模式列表选择。
 
 KDE 中选择低分辨率后，将显示缩放设为 100%。桌面的逻辑尺寸与原生
 分辨率下的 200% 相同，但应用和合成器可以生成低分辨率缓冲区。
@@ -83,7 +83,7 @@ Alpha 通道的纵向像素扩展也使用对应的纵向寄存器配置。
 * 不另设 CPU 频率上限，不引入 x86 专用优化或已经不适用于当前 BORE 的
   sysctl 参数。300 Hz 也不等于屏幕刷新率或输入采样率。
 
-具体配置位于 `piano-platform.config`（原文件未收录），
+具体配置位于 [`linux/configs/piano-platform.config`](../../../linux/configs/piano-platform.config)，
 来源及许可见 [THIRD_PARTY.md](../../../THIRD_PARTY.md)。
 
 内核与外部相机模块使用固定的 LLVM 23.1.5，下载地址和摘要见
@@ -100,7 +100,7 @@ SVE／SME，也不通过编译选项调整频率或温控。
 `Filesystem type exfat not configured in kernel`。分区枚举本身是好的，
 `lsblk` 能看到设备，只有挂载失败。
 
-`piano-filesystem.config`（原文件未收录）
+[`linux/configs/piano-filesystem.config`](../../../linux/configs/piano-filesystem.config)
 补齐 `EXFAT_FS`、`NTFS3_FS` 和两者挂载时都要读取的 `NLS_UTF8`。这些编进
 内核而不做成模块，理由与 `CONFIG_USB_HID` 相同：介质插入后应当直接可用，
 不应依赖之后手工加载模块。`NLS_UTF8` 是最容易漏的一项——缺它时文件系统
@@ -155,7 +155,7 @@ Gunyah 虚拟机运行仍需实机验证，不能以设备节点出现代替。
 USB PHY 通过的 USB-C 连接器拓扑接入标准方向和模式切换接口。
 
 这套配置已从正常启动的内核日志核对：上述引用、SPMI、SCMI、DRM 桥及 RSC
-报错消失，ADSP、音频、键盘、蓝牙和 USB 调试连接保持工作。
+报错消失，ADSP、音频、触屏、蓝牙和 USB 调试连接保持工作。
 
 SoC 温区使用锁定内核 `sm8750.dtsi` 中的完整 `thermal-zones` 定义。打包时
 提取为 include，由 `piano-tsens.dtso` 合入根节点，保留 47 个传感器映射、
@@ -173,7 +173,7 @@ Linux 保留 SoC 原有的 hot／critical 阈值，没有复制厂商停核策�
 
 ### 游戏手柄
 
-`piano-gamepad.config`（原文件未收录） 为四个
+[`linux/configs/piano-gamepad.config`](../../../linux/configs/piano-gamepad.config) 为四个
 系统启用主线 `xpad`、`hid-microsoft`、`hid-nintendo`、`hid-playstation`
 和 `hid-sony`，同时开启 joystick 设备接口、振动及驱动支持的指示灯功能。
 USB Xbox／XInput 设备使用 `xpad`；蓝牙 HID 通过 BlueZ、UHID／HIDP 和
@@ -182,8 +182,8 @@ USB Xbox／XInput 设备使用 `xpad`；蓝牙 HID 通过 BlueZ、UHID／HIDP �
 这些选项不包含树外 xpadneo，也不保证所有第三方兼容模式使用相同协议。
 
 磁盘启动统一使用 `linux/userspace/disk-bootstrap`，支持发布镜像的 LABEL 和
-开发镜像的 PARTUUID。ext4 先正常回放日志，再转为读写；救援环境包含磁吸键盘
-所需的 GENI I²C、GPI、Nanosic 驱动和 MCU RAM 固件。
+开发镜像的 PARTUUID。ext4 先正常回放日志，再转为读写；救援环境保留 GENI I²C、GPI、
+Nanosic 驱动和 MCU RAM 固件，这些来自内核对原厂磁吸键盘的支持，miro 本身没有这种键盘。
 
 相机和视频初始化脚本在内存映射已经为 `DMA` 或 `DMA-FQ` 时直接沿用，
 可以正常重启服务。驱动绑定后重复写 IOMMU group 的类型会被内核拒绝，
@@ -202,9 +202,9 @@ DWC3 使用双角色模式并注册 USB role switch，默认仍为设备模式�
 供现有 USB 调试网络使用。固定为 `peripheral` 时，即使设备树声明了
 `usb-role-switch`，驱动也不会创建角色切换提供者，UCSI 无法取得该接口。
 
-PMIC GLINK 下同时存在 USB 连接器和手写笔稳压器。GLINK 的模式和 UCSI 驱动
+PMIC GLINK 下同时挂着 USB 连接器和原厂设备树里的其它子设备。GLINK 的模式和 UCSI 驱动
 只枚举连接器，UCSI 核心优先匹配明确的
-`reg` 端口编号，随后才使用旧固件的顺序回退。否则排在前面的稳压器会被当成
+`reg` 端口编号，随后才使用旧固件的顺序回退。否则排在前面的子设备会被当成
 端口，界面虽然能报告方向，却没有取得 PHY 的方向开关。
 UCSI 为已在开机前连接的 USB 伙伴设置初始 USB 模式，
 使其与热插拔路径一致；模式设置先于方向和角色通知。

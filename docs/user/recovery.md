@@ -27,12 +27,13 @@ SunUEFI 不替换原厂引导程序。正常扫描和启动不会改写 Android 
 
 ## 用命令改启动路线
 
-在 Android 里用 root 执行。BOOT 分区按当前槽位选择：
+在 Android 里用 root 执行。模块目录是 `/data/adb/modules/miro_sunuefi`，BOOT 分区按当前槽位选择：
 
 ```sh
+MOD=/data/adb/modules/miro_sunuefi
 BOOT=/dev/block/by-name/boot$(getprop ro.boot.slot_suffix)
-piano-boot-request status --device "$BOOT"
-piano-boot-request set --device "$BOOT" --target android
+"$MOD/bin/piano-boot-request" status --device "$BOOT"
+"$MOD/bin/piano-boot-request" set --device "$BOOT" --target android
 ```
 
 `--target` 可选 `android`、`menu`、`linux`、`setup`。BOOT 分区里没有有效记录时，系统默认进入 Android。

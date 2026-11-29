@@ -5,28 +5,29 @@
 
 ## 准备
 
-手机已解锁 Bootloader，并安装了 KernelSU 或 SukiSU，重要数据已备份。官方 Magisk 需要 MMRL 等支持 WebUI 的管理器。
+手机已解锁 Bootloader，并安装了 SukiSU 或带 WebUI 的 KernelSU，重要数据已备份。官方 Magisk 需要 MMRL 等支持 WebUI 的管理器。
 
 ### 下载
 
-从 [GitHub Releases](https://github.com/slwyts/Project-SunUEFI/releases) 选同一正式版本，下载下表中的三个包。想试开发版，在 [GitHub Actions 的 Build products](https://github.com/slwyts/Project-SunUEFI/actions/workflows/build-products.yml) 打开同一轮成功构建，下载并解压 `downloads.json` 产物。打开解压后的 `downloads.json`，用其中的链接从 Cloudflare R2 下载。普通镜像保留最近三轮，正式发布的镜像长期保存。
+从 [GitHub Releases](https://github.com/PhorusYu/SunUEFI-miro/releases) 选同一正式版本，下载下表中的三个包。想试开发版，在 [GitHub Actions 的 Build products](https://github.com/PhorusYu/SunUEFI-miro/actions/workflows/build-products.yml) 打开同一轮成功构建，下载并解压 `downloads.json` 产物。打开解压后的 `downloads.json`，用其中的链接从 Cloudflare R2 下载。普通镜像保留最近三轮，正式发布的镜像长期保存。
 
 | 下载包 | 解压后使用的文件 | 用途 |
 | --- | --- | --- |
-| `SunUEFI-Module.zip` | `SunUEFI-Piano-版本.zip` | 引导助手模块 |
+| `SunUEFI-Module.zip` | `SunUEFI-Miro-版本.zip` | 引导助手模块 |
 | `SunUEFI-ESP.zip` | `esp.sparse.img` | 启动镜像（ESP，即 EFI 系统分区） |
 | `SunUEFI-Root-发行版.zip` | `root-发行版.sparse.img` | 系统镜像（root，即根文件系统） |
 
 系统镜像可从[发行版列表](getting-started.md#选一个系统)中选择。启动镜像和引导助手供所有系统使用。若开发构建只列出固件或软件包，换一轮包含所选系统镜像的构建。`SunUEFI-UEFI-Fastboot.zip` 只用于[临时启动](temporary-boot.md)，安装时不需要。
 
-把模块 ZIP 和两个镜像文件保存在手机上。模块 ZIP 不要解压，镜像文件放在任意位置，之后在助手里用文件选择器选取。刷写稀疏镜像需要 0.5.2 或更新的助手。
+把模块 ZIP 和两个镜像文件保存在手机上。模块 ZIP 不要解压，镜像文件放在任意位置，之后在助手里用文件选择器选取。稀疏镜像由助手自己处理，不需要在电脑上转换。
 
 ## 1. 安装引导助手
 
-在 KernelSU 或 SukiSU 的模块页面选择模块 ZIP。安装提示出现时：
+在 SukiSU 或 KernelSU 的模块页面选择模块 ZIP。安装提示出现时：
 
 * 音量＋：安装或更新引导，保留当前 Android 内核。
 * 音量－：只安装助手，稍后在 **维护** 页点 **重新安装引导**。
+* 30 秒内没有按键：按音量－处理，只安装助手。
 
 已经装有相同版本的引导时会自动跳过。安装完成后正常重启，在模块卡片上点 **打开 WebUI**。
 
@@ -37,7 +38,7 @@
 
 ## 2. 创建独立分区
 
-打开 **存储** 页，点 **创建独立分区**，选择分给新系统的容量并确认。完成后正常重启一次，再打开助手。手机上已有 `sunuefi_esp` 和 `sunuefi_root` 时跳过这一步。首次分区在新手机上的情况见[已知问题](known-issues.md#首次分区)。
+打开 **存储** 页，点 **创建独立分区**，选择分给新系统的容量并确认。完成后正常重启一次，再打开助手。手机上已有 `sunuefi_esp` 和 `sunuefi_root` 时跳过这一步。首次分区在设备上还没有验证过，见[已知问题](known-issues.md#首次分区)。
 
 ## 3. 安装系统镜像
 
@@ -56,10 +57,9 @@
 日常更新用系统自带的包管理器。带 SunUEFI 签名软件源的镜像会一同更新项目提供的内核、设备树和其他已打包的设备组件，不需要重新刷系统镜像。
 
 * Debian：运行 `sudo apt update && sudo apt upgrade`。
-* Nyarch 和 SteamOS：运行 `sudo pacman -Syu`。SteamOS 也可以在 Steam 或 Discover 中更新（原文件未收录）。
+* Nyarch、Arch Denial 和 SteamOS：运行 `sudo pacman -Syu`。SteamOS 也可以在 Steam 或 Discover 中更新。
 
-新版 Arch 镜像自带 `piano-sensors`，随系统更新。早期镜像中的传感器服务已经能
-运行，不必重装。如果手动安装 `piano-sensors` 时 pacman 报告文件已存在，用
+Arch 镜像自带 `piano-sensors`（包名沿用项目早期的命名），随系统更新，提供传感器数据与自动旋转。如果手动安装 `piano-sensors` 时 pacman 报告文件已存在，用
 `pacman -Qo <报错路径>` 检查归属。只把无主的旧服务或配置移到备份目录，
 保留其他软件包拥有的文件、修改过的设置和 `/var/lib/piano-sensors` 中的数据，
 再运行 `sudo pacman -Syu piano-sensors`。重启后用 `monitor-sensor` 查看传感器。

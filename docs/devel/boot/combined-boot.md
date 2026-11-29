@@ -117,9 +117,8 @@ ARM64 工具可在已有的本机 binfmt/QEMU 下执行；也可显式提供现�
 本次测试 boot_a 已完成该比较，原文件/恢复 SHA256 均为
 `7c444a2d6aa930cd79e2d48c569f6c891fbaff054c63fc85c3a57fb61c660ac2`。
 恢复目录为 18,368 字节，仅四个非零尾块，包内 GKI 只有一份。具体的产品、
-selector、shim、APP、工具 SHA 和输出 SHA 位于本地 `build/
-记录中；最终二进制的源码/工具 hash、同 stock 文件重打包、持久改选和
-还原另记录在 `final-file-validation.json`。它们是文件记录，不能当作 Android 旁路、Mi Recovery 或
+selector、shim、APP 和工具 SHA 写在同目录的 `manifest.json` 与
+`final-file-validation.json` 里；它们是文件记录，不能当作 Android 旁路、Mi Recovery 或
 设备刷写已经验证。
 
 固定 AOSP avbtool 的既有检查已验证新 footer、NONE vbmeta 与 boot SHA256。
@@ -162,8 +161,8 @@ piano-boot-repack restore --boot-device "$bootdev" --active-slot "$slot" \
   --policy policy.json --installed-state install-state.json --execute
 ```
 
-原生端调用固定 `/system/bin/getprop`，重新确认 piano、active slot、正常启动
-完成和解锁状态。probe 只读 BOOT，保存 current source SHA、节点/rdev、容量
+原生端调用固定 `/system/bin/getprop`，重新确认 `ro.product.device` 是 `miro`、active slot、
+正常启动完成和解锁状态。probe 只读 BOOT，保存 current source SHA、节点/rdev、容量
 以及三项独立身份：当前 ROM 指纹、`ro.bootimage.build.fingerprint`、 BOOT
 footer 指纹；不要求后两者相等。当前 wrapper 的 probe 还报告从 RSTR
 验证的 `original_source_sha256`、`app_sha256` 和规范化 `wrapper_sha256`，用于
@@ -197,6 +196,6 @@ setup(3)，持续生效直到重新选择；status/preview 不消费请求，不
 同包装的 Android 旁路、持久 request handling 和标准 Recovery 的记录。
 实现在线代码、host roundtrip 或把字段设为 true 都不能替代这些记录。
 WebUI manager bridge、设备在线写入与还原、最新 selector 包装启动和持久 Linux
-偏好下的 Recovery 仍待验证；当前 prototype 文件检查使用最新 Recovery 优先 selector
-`2d053c9e...`（`build/
-roundtrip.json。已有 selector 的设备证明与在线 repacker 写入／还原的证明仍需分别记录。
+偏好下的 Recovery 仍待验证；当前文件检查用的是最新 Recovery 优先 selector，
+`roundtrip.json` 里有那次比较的记录。已有 selector 的设备证明与在线 repacker
+写入／还原的证明仍需分别记录。

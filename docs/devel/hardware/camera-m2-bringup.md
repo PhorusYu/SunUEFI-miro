@@ -1,34 +1,41 @@
-# 前摄 bring-up：M2 进展与卡点（2026-11-29）
+# 相机 M2：主摄上电与 I2C 探测（2026-11-29）
 
 ## 已经打通的部分
 
-内核侧（CAMSS / CSIPHY / CSID / VFE / CCI / CAMCC）与设备树接线都在，
-`/dev/media0` 与 22 个视频节点正常注册。这一轮把**传感器侧的上电时序**做成了
-可运行时验证的工具 `miro_cam_probe`（`tools/debug` 之外的实验模块，源码见提交）。
-
-它按需使能并可在卸载时收回：
+内核侧（CAMSS／CSIPHY／CSID／VFE／CCI／CAMCC）与设备树接线都在，
+`/dev/media0` 与 22 个视频节点正常注册。传感器侧的上电时序做成了可以在运行时验证的
+模块 `miro_cam_probe`（兼容字符串 `miro,cam-probe`，节点挂在板级设备树，源码见提交），
+加载时使能、卸载时收回：
 
 ```
-vana  1104 mV      ← pm8010m l1（厂商 DT: cam_vana）
-vio   2800 mV      ← pm8010m l3（厂商 DT: cam_vio）
-vdig  1056 mV      ← 借用 pm8010m l2，待确认（厂商 DT 说 PMH0101 LDOK7 1.2 V）
-mclk  24000000 Hz  ← cambistmclkcc 的 MCLK4（CAM_BIST_MCLK_CC_MCLK4_CLK）
-reset             ← tlmm GPIO 7（厂商 DT: CAM_RESET4），电平可经 debugfs 切换
+vana  2800 mV   ← camera_wide_avdd_ldo（regulator-fixed 2.8 V，GPIO 127）
+vio   1800 mV   ← pm8550 ldo10（vreg_l10b_1p8）
+vdig  1104 mV   ← pm8550ve ldo1（vreg_l1i_1p104）
+vaf   1800 mV   ← pm8550 ldo7（vreg_l7b_1p8）
+mclk  24000000 Hz ← cambistmclkcc 的 MCLK1，GPIO 90（cam_mclk1_default）
+reset             ← tlmm GPIO 6（CAM_RESET1），电平可经 debugfs 切换
 ```
 
-关键教训：**不能把稳压器设成 `regulator-always-on`**。这两路电源的父轨是
-BOB2 / S7I，面板模拟电源共用同一组父轨，强制常开会破坏 RPMh 的电源模式管理，
-表现为横屏花屏。一律运行时使能、用完释放。
+这些数值来自 Android 侧实测，不是设备树模板值，来源见[相机硬件真相](camera-hardware-truth.md)。
 
-同样地，`cambistmclkcc` 驱动**不要装进 `/lib/modules`**：它的设备树节点存在，
-模块一装就会被开机自动加载，把时钟控制器提前拉起，改变设备探测顺序——
-实测会让 ath12k 的固件请求跑到根文件系统挂载之前，WiFi 起不来。改为放在
-`/root` 下手工 `insmod`。
+两条踩过的坑值得记下来：
 
-## 卡点：传感器在 I2C 上完全不应答
+**不能把稳压器设成 `regulator-always-on`。** 这两路电源的父轨是 BOB2 / S7I，面板
+模拟电源共用同一组父轨，强制常开会破坏 RPMh 的电源模式管理，表现为横屏花屏。
+一律运行时使能、用完释放。
 
-在 vana + vio + vdig + MCLK 24 MHz 全部就绪、复位脚两种电平都试过的情况下，
-CCI1 的两条总线（i2c-3/4）与 CCI2 的两条（i2c-5/6）**全地址段无应答**。
+**`cambistmclkcc` 驱动不要装进 `/lib/modules`。** 它的设备树节点存在，模块一装就会
+开机自动加载，把时钟控制器提前拉起，改变设备探测顺序——实测会让 ath12k 的固件请求
+跑到根文件系统挂载之前，WiFi 起不来。改为放在 `/root` 下手工 `insmod`。
+
+**vdig 只能是 1.104 V。** 按 1.2 V 使能这一路时整机自行复位两次，没有 pstore 记录，
+更像 PMIC 侧的保护性复位。改回厂商实测的 `pm_v8i_l1` = 1104000 µV 之后稳定。
+
+## 卡点：传感器在 I2C 上不应答
+
+四路电源、MCLK 24 MHz、复位两种电平都就绪的情况下，CCI1 的两条总线（i2c-3/4）与
+CCI2 的两条（i2c-5/6）只在 `0x54` 上有应答，那是模组 EEPROM（GT24P128F）；
+主摄本体按 Android 日志在 `0x20`，始终无应答。
 
 已排除：
 
@@ -36,26 +43,34 @@ CCI1 的两条总线（i2c-3/4）与 CCI2 的两条（i2c-5/6）**全地址段�
 | --- | --- | --- |
 | CCI 控制器没起来 | `/sys/class/i2c-adapter` 里四条 Qualcomm-CCI | 正常 |
 | 总线功能异常 | `i2cdetect` 能完整跑完、不超时 | 正常 |
-| 电源没上 | 模块日志打印三路电压 | 均已上电 |
+| 电源没上 | 模块日志打印四路电压 | 均已上电 |
 | 时钟没给 | 日志 `mclk 24000000 Hz` | 已给 |
 | 复位没释放 | debugfs 切换 0/1 各扫一遍 | 都不应答 |
+| 地址记错了 | Android dmesg `slave_addr:0x20 sensor_id:0x5650` | 地址与型号确认 |
+| 时钟频率不对 | 19.2／24／26 MHz 各扫一遍 | 都不应答 |
+| 上电顺序不对 | 电源先／MCLK 先，复位高／低，四种组合 | 都不应答 |
 
-剩下最可能的三条：
+剩下的可能原因，按可信度排序：
 
-1. **这些不是前摄真正的电源轨。** 厂商 DT 里 `cam-sensor1` 的 `cam_vana/vio`
-   phandle 解析出的确实是我们用的两路，但 vdig 仍是猜的，而且实际板上可能有
-   额外的负载开关或相机专用 LDO 没被打开。
-2. **CCI 总线归属不对。** `cam-sensor1` 节点里没有 `cci-device` / `cci-master`
-   字段，按高通惯例缺省为 0（即 CCI0），而 CCI0 因 GPIO114 与触摸 AVDD 复用
-   被禁用。若前摄真的挂在 CCI0，就需要解决这个引脚复用（硬件上不可能同时用）。
-3. **复位/MCLK 编号不是 4。** 标签是 `CAM_RESET4` / `CAMIF_MCLK4`，但厂商的编号
-   未必与 SoC 的 MCLK4 一一对应。
+1. **`camera_wide_avdd_ldo` 实际没有输出。** EEPROM 走 `cam_vio`（1.8 V）一直正常，
+   传感器要 `cam_vana`（2.8 V），而这一路是唯一无法从 I2C 侧间接证实的。使能 GPIO 或
+   极性可能仍然不对（厂商 `gpio = <&tlmm 0x7f 0x00>`，第三格为 0）。
+2. **还有第六路电源或额外 GPIO。** 厂商 `regulator-names` 只有五项，但 sensor_lib 的
+   `power_setting` 表可能包含设备树没写的项。
+3. **复位时序更严格。** 例如要求 MCLK 稳定若干毫秒后才释放复位，或需要拉低→拉高→拉低
+   的脉冲。
+4. **传感器需要厂商初始化序列才应答。** 部分 OV 器件在写入特定寄存器前不响应常规 ID 读。
 
-## 下一步建议
+## 下一步
 
 按代价从低到高：
 
-1. 用厂商 DT 里 `cam-sensor1` 的完整 gpio 表逐一试**其余候选复位脚**；
-2. 在 CCI0 上验证：临时禁用触摸、启用 CCI0，扫总线（能确认归属，但会让触摸失效，
-   需要重启恢复）；
-3. 核对 `pmr_nalojr_l7` 究竟是哪颗 PMIC 的哪一路，把真正的 1.2 V 接上。
+1. 读厂商 `com.qti.sensor.miro_sunny_ovx8000_wide_i.so` 里的 `power_setting` 表
+   （已从 vendor 分区抽出，位于 `/tmp/camlib/`），核对电源、GPIO 与延时；
+2. 用万用表实测 GPIO 127 与模组 VANA 引脚，确认 `camera_wide_avdd_ldo` 真的输出电压；
+3. 按厂商时序重放复位：MCLK 稳定后延时再释放，并试脉冲形式；
+4. 以上都确认后再决定是否自写 OVX8000 的 V4L2 subdev 驱动。主线没有任何一颗 miro
+   传感器的驱动，这一步绕不过去。
+
+前摄（OV20B40）还没有碰。厂商 DT 里 `cam-sensor1` 给的是 I2C 0x10、CSIPHY 4、
+MCLK4 = GPIO 93、RESET4 = GPIO 7，这些都没在 miro 上验证过；主摄不亮之前不铺开。

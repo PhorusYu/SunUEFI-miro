@@ -6,7 +6,9 @@ libssc 扩展复用已有 SUID 发现、QMI 传输及 open/close 流程，提供
 
 ## 限时读取原始报告
 
-使用准确的 SSC 数据类型订阅，默认读取三秒；`--seconds` 接受 1–30 秒：
+使用准确的 SSC 数据类型订阅，默认读取三秒；`--seconds` 接受 1–30 秒。
+类型名就是本机 SSC registry 里的名字（miro 上由 odm 的 json 配置与 persist
+注册表决定），写错会直接返回打开失败，不会退化成别的传感器：
 
 ```sh
 piano-ssc-vector --sensor cct_front --seconds 3
@@ -18,7 +20,7 @@ piano-ssc-vector --sensor flicker --seconds 3
 
 `SSCSensor::raw-report(sensor, guint message_id, GBytes *payload)` 只转发与对象 SUID 匹配的原始报告。`GBytes` 在回调内借用，延长使用需调用 `g_bytes_ref()`。信号运行在现有 report dispatch context，GUI 应用需转交到自己的主循环。未订阅该信号时不复制载荷，原有强类型 measurement 信号和采样策略保持兼容。
 
-输出包含原始 message ID、完整 payload hex，以及已支持布局的解码结果。未知布局保留原始输出，不推测分量的物理单位。
+输出包含原始 message ID、完整 payload hex，以及已支持布局的解码结果。未知布局保留原始输出，不推测分量的物理单位。这是核对传感器上报格式的工具，不替代 `monitor-sensor` 看桌面侧结果。
 
 Ctrl-C 或期限到达后调用现有 close API，收到关闭回复才输出 `closed=true`。发现或 open 超时会取消，并等待最多五秒处理关闭；停止后晚到的发现结果不会继续 open。程序不会写入 registry 或运行校准。
 

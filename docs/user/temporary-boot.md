@@ -6,7 +6,7 @@
 
 ## 准备
 
-* 小米手机 8 Pro，Bootloader 已解锁，重要数据已备份。
+* Redmi K80 Pro（`miro`），Bootloader 已解锁，重要数据已备份。
 * 电脑装有 `adb` 和 `fastboot`，并有一根 USB-C 数据线。
 * `SunUEFI-UEFI-Fastboot.img`：按[下载说明](install-from-artifact.md#下载)获取 `SunUEFI-UEFI-Fastboot.zip` 并解压。也可以自己构建，输出在 `artifacts/product/`，见[构建手册](../devel/building.md)。
 
@@ -52,6 +52,7 @@ fastboot -s SunUEFI-piano reboot
 
 ## 遇到问题
 
+* 停在 `Synchronous Exception`：优化构建的镜像可能这样失败，见[已知问题](known-issues.md#临时启动)。
 * 屏幕白屏、没有响应：先运行 `getvar product`，再看[已知问题](known-issues.md#uefi-菜单与-usb)。
 * 卡住，或电脑看不到设备：见[故障恢复](recovery.md)。
 * 需要日志和截图：见 [UEFI Fastboot](fastboot.md)。

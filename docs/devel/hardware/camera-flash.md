@@ -1,9 +1,9 @@
 # miro 摄像头闪光灯
 
-
-手电筒经标准 LED 接口控制，后摄也能通过标准 V4L2 flash 控件触发两个灯组。
-两组分别对应控制器的 1＋4 和 2＋3 通道。普通相机应用还不能自动使用闪光灯：
-硬件能发出短闪光，但 libcamera 尚未将它与曝光同步。
+闪光灯控制器在 PM8550 上，两路灯组分别对应 1＋4 和 2＋3 通道，可以经标准 LED 接口
+点亮手电筒，也可以经标准 V4L2 flash 控件触发短闪。**但相机还没有出图**：没有传感器
+subdev，`flash-leds` 没有可以挂靠的相机节点，曝光窗口也无从确认，所以闪光拍照的前置
+条件未满足。这一页区分两件事：不依赖相机的灯控部分已经能用，依赖相机的那部分没做。
 
 ## 身份、接线与限值
 
@@ -11,7 +11,7 @@
 实机只读寄存器返回 `type=0x18`、`subtype=0x07`，对应标准驱动支持的四通道 IP。
 原厂后摄的两个请求入口不是物理接线：HyperOS 控制中心实际开启全部四路。
 原厂设备树也注明了 `0x9`（1＋4）和 `0x6`（2＋3）两个配对。
-手机上验证两组均能单独出光，采用与[主线 SM8750 参考板](https://github.com/torvalds/linux/blob/master/arch/arm64/boot/dts/qcom/sm8750-mtp.dts)
+两组均能单独出光，采用与[主线 SM8750 参考板](https://github.com/torvalds/linux/blob/master/arch/arm64/boot/dts/qcom/sm8750-mtp.dts)
 相同的两通道分组，无需扩展绑定或改动供电。
 
 电流属性表示一组的总电流，驱动在组内均分。每组持续手电筒上限为 100 mA，
@@ -23,43 +23,47 @@
 
 共享的 [flash overlay](../../../linux/dts/piano-camera-flash.dtso) 禁用原厂
 flash 节点和 trigger 配置，在原位置创建标准 PM8550 `led-controller@ee00`。
-S5KJN1 的 `flash-leds` 引用两个配对节点，由
-`v4l2_async_register_subdev_sensor()` 建立关联，不增加用户空间设备或守护进程。
-绑定见 [qcom,spmi-flash-led.yaml](https://github.com/torvalds/linux/blob/master/Documentation/devicetree/bindings/leds/qcom,spmi-flash-led.yaml)。
+overlay 最后一段把 `flash-leds` 写进 `cci-ml` bus 1 上的 `camera@10`，那是能出图的
+板上才存在的后摄节点；miro 没有这个节点，这一段不会落地，因此现在没有
+`MEDIA_LNK_FL_ANCILLARY_LINK` 把闪光灯和相机连起来。绑定见
+[qcom,spmi-flash-led.yaml](https://github.com/torvalds/linux/blob/master/Documentation/devicetree/bindings/leds/qcom,spmi-flash-led.yaml)。
 
-内核配置（原文件未收录） 启用 `LEDS_CLASS_FLASH`、
-`LEDS_QCOM_FLASH`、`V4L2_FLASH_LED_CLASS` 和 `VIDEO_V4L2_SUBDEV_API`。
-驱动提供 torch brightness、flash brightness、timeout、strobe 和 fault。
-V4L2 wrapper 提供对应的标准控件；节点编号随探测顺序变化，应通过 media graph
-和设备名定位，不固定 `/dev/v4l-subdevN`。
+内核配置（原文件未收录）启用 `LEDS_CLASS_FLASH`、`LEDS_QCOM_FLASH`、
+`V4L2_FLASH_LED_CLASS` 和 `VIDEO_V4L2_SUBDEV_API`。驱动提供 torch brightness、
+flash brightness、timeout、strobe 和 fault。V4L2 wrapper 提供对应的标准控件；
+节点编号随探测顺序变化，应通过 media graph 和设备名定位，不固定 `/dev/v4l-subdevN`。
 V4L2 关灯时读回已设置的档位，下次点亮仍使用该档。开灯时读回由 LED 驱动提供；
 PM8550 没有实际电流的读回回调，不能把亮度控件的数值当作电流量测。
 
-[平台补丁](../../../patches/linux/7.3/0304-LOCAL-leds-qcom-flash-piano.patch)修正释放循环的索引，
-并让合法 5 mA 电流档位经过 LED 亮度转换后保持一致：转换到 0..255 编码时
+[平台补丁](../../../patches/linux/7.3/0304-LOCAL-leds-qcom-flash-piano.patch)修正释放
+循环的索引，并让合法 5 mA 电流档位经过 LED 亮度转换后保持一致：转换到 0..255 编码时
 向上取整，硬件 setter 继续向下取整并保留原电流上限、温控与故障处理。
 零亮度关闭灯组。[定时器修复](../../../patches/linux/7.3/0445-LOCAL-leds-qcom-flash-fix-safety-timer.patch)
 让硬件按请求的时长截止：最低 10 ms 对应 `0x80`，而 `0x00` 表示关闭定时器，
 供持续手电筒使用。
 
-## 设备检查范围
+## 不依赖相机的部分
 
-手机后摄在固定曝光、白平衡和对焦时拍到两个灯组分别点亮、同时点亮和熄灭。
-手电筒按每通道 35 mA 测试，灯控芯片报告上升完成。旧配置的 1＋2 组合
-在同电流下不出光，芯片报告开路、短路或供电未就绪的汇总故障。当前驱动只读
-部分故障寄存器，V4L2 `faults=0` 不能排除这种故障。
+手电筒和短闪只用到 LED class 与 V4L2 flash 控件，不需要传感器驱动，这两条路径在 miro
+上是可以直接下发的。已经核对的硬件行为：
 
-每组以 100 mA 发出 40 和 80 ms 的短闪光，后摄拍到亮帧及随后熄灭。
-修正前芯片约在 52 和 91 ms 完成下降；换入修正后的驱动后，在相同档位约为
-42 和 81 ms。10、20、300 ms 也在灯关闭时核对了实际编码。
-这里只证明标准控件可以发出短闪光、关灯和硬件计时正确，不是对相机自动闪光的验收。
+- 两组灯组按 35 mA／通道点亮时，灯控芯片报告上升完成；
+- 旧配置的 1＋2 组合在同电流下不出光，芯片报告开路、短路或供电未就绪的汇总故障；
+- 当前驱动只读部分故障寄存器，V4L2 `faults=0` 不能排除这种故障；
+- 10、20、300 ms 三档在关灯时读回的实际编码符合预期。
 
-## 拍照与失败处理
+## 前置条件未满足的部分
 
-现有相机服务使用后摄的 ancillary links 查找两路 flash。强制闪光拍照会冻结
-曝光、白平衡和对焦，等待冻结后的真实传感器帧，再请求有硬件超时的闪光。
-只有完整曝光区间落在保守亮灯窗口内的帧才返回；取消、超时、格式切换或
-传感器错误都关闭闪光、恢复控制状态，不交付其他帧。
+闪光拍照要冻结曝光、白平衡和对焦，等冻结之后真正开始的传感器帧，再开启有硬件超时的
+闪光，并只交付完整曝光区间落在亮灯窗口内的帧。这条链路现在缺三样东西：
 
-这一流程仍属于现有服务，未接入 libcamera，也没有完成光学曝光同步测量。
-控件、SOF／EOF 帧关联和现有命令见[相机格式与控件](camera-controls.md#闪光灯)。
+1. 传感器 subdev：四颗都没有驱动，`0x20` 的主摄不应答；
+2. `flash-leds` 的 ancillary link：没有后摄节点，overlay 的那一段落不下来；
+3. 可比的帧时间：SOF／EOF 只在 TPG 上有，真实传感器的积分时序无法测。
+
+因此以下结论是能出图的板上测得的，不能算 miro 的结果：100 mA 下 40 ms 和 80 ms 的
+短闪光由后摄画面确认亮帧与随后熄灭；修正前芯片约在 52 和 91 ms 完成下降，换入修正后
+的驱动后约为 42 和 81 ms。miro 要重做这两项，先把主摄 bring-up 推到出图。
+
+`piano-camera-ctl capture rear --flash` 这类强制闪光拍照命令属于既有相机服务，在 miro
+上没有可用路径；控件、帧关联和命令细节见[相机格式与控件](camera-controls.md#闪光灯)。

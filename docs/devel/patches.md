@@ -44,9 +44,9 @@ Linux 系列按已合入、邮件列表、外部项目和本地改动维护。�
 
 软件包系列使用 `patches/<包>/<版本>/series.json`。`patches` 列表按顺序应用，条目的 `file` 相对该系列目录解析；FFmpeg 的现有 `series` / `path` 格式含义相同。同一修复适用于多个版本时，系列引用同一份文件，不再复制补丁。跨版本路径可以使用 `../`，但不能离开仓库。
 
-`targets` 登记使用该版本的 CI 产品名，以 `tools/ci_build_targets.py` 中的 `TARGETS` 为准：固件和内核分别可选 `uefi`、`linux`，根系统使用四个发行版目标。PipeWire 的 Debian 两桌面使用 1.6.9，Nyarch 使用 1.6.11，SteamOS 使用 1.6.8。GTK 3.24.52、IBus 1.5.34、KWin 6.6.5 和 Mesa 27.0 的本地系列由 SteamOS 配方使用。Nyarch 的 Material You Colors 30 和 Blur my Shell 75、SteamOS 的 KScreen 6.6.5 和 Manager 26.4.1 也通过各自版本的系列选择补丁。
+`targets` 登记使用该版本的 CI 产品名，以 `tools/ci_build_targets.py` 中的 `TARGETS` 为准：固件和内核分别可选 `uefi`、`linux`，根系统共有六个目标（`debian-gnome`、`debian-kde`、`debian-denial`、`nyarch-gnome`、`arch-denial`、`steamos`）。PipeWire 的 Debian 两桌面使用 1.6.9，Nyarch 使用 1.6.11，SteamOS 使用 1.6.8。GTK 3.24.52、IBus 1.5.34 和 KWin 6.6.5 的系列由 SteamOS 使用，GTK 4.24.1、KWin 6.7.4 由 Debian 桌面使用，Mesa 27.0 的系列被全部六个目标引用。Nyarch 的 Material You Colors 30 和 Blur my Shell 75、SteamOS 的 KScreen 6.6.5 和 Manager 26.4.1 也通过各自版本的系列选择补丁。
 
-固件系列同时登记 `uefi` 和四个根系统目标，内核系列登记 `linux` 和四个根系统目标。F2FS 工具装入 Android 引导助手，不装进 Linux 根系统；四个根系统产品也会构建配套助手，因此其系列登记 `uefi` 和四个根系统目标。Gamescope 系列只由 `steamos` 使用。
+固件系列同时登记 `uefi` 和四个根系统目标（`debian-gnome`、`debian-kde`、`nyarch-gnome`、`steamos`），内核系列登记 `linux` 和这四个目标。F2FS 工具装入 Android 引导助手，不装进 Linux 根系统；这四个根系统产品也会构建配套助手，因此其系列登记 `uefi` 和四个根系统目标。Gamescope 系列只由 `steamos` 使用。
 
 已登记系列中的补丁必须有 `upstream`。共享文件的来源只需在一个引用处记录一次；一个系列的补丁确实共用来源与删除条件时，也可在系列顶层记录：
 
@@ -57,7 +57,7 @@ Linux 系列按已合入、邮件列表、外部项目和本地改动维护。�
 | `commit` | 已知时填写完整上游提交号 |
 | `drop_when` | 换到哪个包含修复的源码、需要通过什么功能检查后才能删除 |
 
-`merged` 不表示正在使用的发行版已包含修复。例如 PipeWire 的五项 GStreamer 修复已在上游 master，但 1.6.8、1.6.9 和 1.6.11 的 release 源码仍需回移；GTK 3 维护分支已有工具原子修复，固定的 3.24.52 release 尚不包含它。删除前必须核对所选 release 的实际源码，而不是只比较版本号或提交日期。
+`merged` 不表示正在使用的发行版已包含修复。例如 PipeWire 的 GStreamer 修复已在上游 master，但 1.6.8、1.6.9 和 1.6.11 的 release 源码仍需回移；GTK 3 维护分支已有工具原子修复，固定的 3.24.52 release 尚不包含它。删除前必须核对所选 release 的实际源码，而不是只比较版本号或提交日期。
 
 ### 版本选择与删除边界
 
@@ -65,10 +65,10 @@ Linux 系列按已合入、邮件列表、外部项目和本地改动维护。�
 | --- | --- | --- |
 | Mesa | 共用官方 27 开发源码及一份显示缓冲修正 | 上游包含修复后，在手机上确认低分辨率模式可切换，再删除补丁 |
 | GSD、GDM、Mutter | Debian sid 和 Nyarch 的实际 GNOME 51 版本 | 删除旧 GNOME 48／50 专用系列和重复补丁；保留不同产品实际使用的包版本，共享同一修复文件 |
-| UPower | 各发行版原生包 | 已包含键盘背光插拔处理，删除旧 1.90.9 回移和专用构建器，由 GSD 刷新标准背光对象 |
+| UPower | 各发行版原生包 | 已包含背光插拔处理，删除旧 1.90.9 回移和专用构建器，由 GSD 刷新标准背光对象 |
 | FFmpeg、传感器 | sid 原生配方，Arch 系按各自 ABI 构建 | 删除 FFmpeg 7 和 trixie-backports 专用来源；libssc 的向量接口只保留在有消费者的传感器系列中 |
-| 指纹传输 | 自包含 Linux TEE 对象调用 | 删除 MinkIPC／quic-teec 的链接依赖与适配补丁；UIO 及本地 libfprint 后端仍有消费者，限制见指纹实现 |
-| 相机和旧笔解码 | 相机标准替代尚未形成；新内核不调用用户态笔解码 | 不删除仍承担视频、3A、固件初始化或离线对照的实现来换取更小 diff；删除条件以对应系列和[功能对照](hardware/camera-controls.md#现有服务与标准替代)为准 |
+| 指纹与触控笔 | 不是 miro 的硬件；`libfprint` 1.94.100 和 `libwacom` 2.20 系列仍随四个根系统目标构建 | 保留还是删除取决于是否继续维护上游 piano 目标的软件包；miro 的验收不覆盖这两项 |
+| 相机 | 相机仍在 bring-up，主摄 OVX8000 未出图，标准替代尚未形成 | 不删除仍承担视频、3A、固件初始化或离线对照的实现来换取更小 diff；删除条件以对应系列和[功能对照](hardware/camera-controls.md#现有服务与标准替代)为准 |
 
 运行 `./build.sh check --pattern test_check_patch_series.py` 检查这些规则，Build products 在选择构建目标前运行同一检查。
 检查覆盖当前工作区的全部系列，不依赖 Git 历史或网络。每个系列都要登记有效的产品目标，每份补丁都要登记来源和删除条件，补丁文件必须被系列引用。

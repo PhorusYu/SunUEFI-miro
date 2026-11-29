@@ -1,12 +1,11 @@
 # 快速上手
 
-
-在小米手机 8 Pro 上第一次安装 Linux，按本页五步走完即可，Android 和里面的数据保持原样。
+在 Redmi K80 Pro（`miro`）上第一次安装 Linux，按本页五步走完即可，Android 和里面的数据保持原样。
 
 ## 开始前
 
-* 设备是小米手机 8 Pro（`piano`）。16 GB 和 24 GB 使用同一镜像，固件在启动时按原厂引导程序提供的布局识别实际内存。
-* Bootloader 已解锁，已安装 KernelSU 或 SukiSU。
+* 设备是 Redmi K80 Pro（`miro`，SM8750 手机）。在 Android 里运行 `getprop ro.product.device` 应返回 `miro`，引导助手只在这台设备上安装。
+* Bootloader 已解锁，已安装 SukiSU（或带 WebUI 的 KernelSU），模块管理器能打开助手的 WebUI。
 * 手机上留出足够的空间，并备份重要数据。独立分区会从 Android 的数据分区里划出空间。
 
 ## 选一个系统
@@ -15,37 +14,36 @@
 
 | 系统镜像 | 系统 | root 分区至少 | 适合 |
 | --- | --- | --- | --- |
-| `debian-gnome` | Debian sid + GNOME | 8 GiB | 日常使用的通用桌面 |
-| `debian-kde` | Debian sid + KDE Plasma | 8 GiB | 习惯 KDE Plasma 的用户，限制见[已知问题](known-issues.md#其他) |
+| `debian-gnome` | Debian sid + GNOME Wayland | 8 GiB | 默认选择，中文环境，日常使用 |
+| `debian-kde` | Debian sid + KDE Plasma | 8 GiB | 习惯 KDE Plasma 的用户，限制见[已知问题](known-issues.md#桌面与发行版) |
 | `debian-denial` | Debian sid + Denial | 8 GiB | 想用 APT 和 Denial 触控桌面 |
 | `nyarch-gnome` | Arch Linux ARM + GNOME（Nyarch） | 16 GiB | 想用滚动更新的软件包和 Nyarch 主题 |
 | `arch-denial` | Arch Linux ARM + Denial | 16 GiB | 想用 pacman 和 Denial 触控桌面 |
-| `steamos` | Valve SteamOS ARM64 | 16 GiB | 玩游戏，详见 SteamOS（原文件未收录） |
+| `steamos` | Valve SteamOS ARM64（实验版） | 16 GiB | 玩游戏，兼容性因游戏而异 |
+
+这些容量是镜像本身的大小。助手的 **创建独立分区** 提供 32、64、128、256、512 GiB 五档，选哪一档都能装下上面任一系统。
 
 ## 安装
 
-按[下载说明](install-from-artifact.md#下载)选同一版本的引导助手模块、启动镜像和所选系统镜像。把解压出来的模块 ZIP 和两个 `.sparse.img` 文件放到手机上，然后：
+按[下载说明](install-from-artifact.md#下载)取同一版本的引导助手模块、启动镜像和所选系统镜像。把解压出来的模块 ZIP 和两个 `.sparse.img` 文件放到手机上，然后：
 
-1. 在 KernelSU 或 SukiSU 的模块页面安装模块 ZIP，提示出现时按音量＋安装引导，重启。
+1. 在 SukiSU 或 KernelSU 的模块页面安装模块 ZIP，提示出现时按音量＋安装引导，重启。
 2. 在模块卡片上点 **打开 WebUI**，进入引导助手。
 3. 打开 **存储** 页，点 **创建独立分区**，选好分给新系统的容量，确认后重启一次。手机上已有 `sunuefi_esp` 和 `sunuefi_root` 时跳过这一步。
 4. 重新打开助手，在 **存储** 页的 **安装或更新系统** 里选择启动镜像和系统镜像，点 **安装所选镜像**，等它完成。
 5. 打开 **启动** 页，选 **UEFI**，再选 **Linux**，点 **保存并重启**。
 
-每一步的细节和提示见[安装指南](install-from-artifact.md)。第 3 步在新手机上还没有验证过，见[已知问题](known-issues.md#首次分区)。
+每一步的细节和提示见[安装指南](install-from-artifact.md)。第 3 步的首次分区还没有在设备上验证过，见[已知问题](known-issues.md#首次分区)。
 
 ## 首次启动
 
-首次启动会把根文件系统扩展到分区的全部容量，比以后的启动慢。看到桌面后用用户名 `piano`、密码 `piano123456` 登录，桌面默认自动登录。锁屏解锁和 `sudo` 用同一个密码，可以在系统设置里改，或者运行 `passwd`。
+首次启动要初始化系统服务和软件包缓存，比以后的启动慢。看到桌面后用用户名 `piano`、密码 `piano123456` 登录，桌面默认自动登录。锁屏解锁和 `sudo` 用同一个密码，可以在系统设置里改，或者运行 `passwd`。
+
+系统是 Debian sid + GNOME Wayland，内核 7.3.3。默认 `zh_CN.UTF-8`，界面、日期与 Firefox 语言包是中文，ibus 拼音可用。显示是 1440×3200、120 Hz，触控、亮度调节和熄屏唤醒都可用；电源模式有省电、平衡、性能、持续四档。
 
 ## 软件源与更新
 
 已经配置 SunUEFI 软件源的镜像，可以直接用包管理器更新。Debian 运行 `sudo apt update && sudo apt upgrade`，Arch 系（Nyarch、Arch Denial 和 SteamOS）运行 `sudo pacman -Syu`。更新内核前可用 `sudo bootctl --print-esp-path` 确认启动分区已挂载；重启失败时可在 systemd-boot 菜单选旧内核。
-
-较早的镜像可以让包管理器接管键盘套和触屏固件，之后随系统更新。Debian 用
-`sudo apt install piano-firmware-keyboard piano-firmware-touch`，Arch 系用
-`sudo pacman -Syu sunuefi/piano-firmware-keyboard sunuefi/piano-firmware-touch`。
-如果替换过原装固件，先按[设备固件说明](../../linux/bsp/README.md#设备固件包)保留自己的版本。
 
 ### 手动添加 APT 软件源
 
@@ -100,7 +98,7 @@ sudo systemctl start piano-charge-monitor.service
 ```
 
 接电时每 2 秒记录，未接电时每 60 秒记录；插拔电源会立即重新采样。
-记录包含电源电压、电流、功率估算、快充协议和认证状态、两芯电池信息、
+记录包含电源电压、电流、功率估算、快充协议和认证状态、电池电压与容量、
 温度、热限流档位及 CPU/GPU 频率。它只读取状态，不修改充电设置，也不
 阻止系统睡眠；系统睡眠期间不采样，唤醒后继续。
 

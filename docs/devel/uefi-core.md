@@ -1,10 +1,10 @@
 # UEFI 产品核心实现
 
-本项目维护唯一的 UEFI 产品核心，编译生成产物 `artifacts/product/PianoUEFI-product.img`。合体 BOOT、`fastboot boot` 临时启动以及系统安装工具使用同一份核心，不再维护多套测试固件。
+本项目维护唯一的 UEFI 产品核心，用 `./build.sh uefi --target miro` 编译生成产物 `artifacts/product/MiroUEFI-product.img`；不带 `--target` 时文件名沿用历史的 `PianoUEFI-product.img`。合体 BOOT、`fastboot boot` 临时启动以及系统安装工具使用同一份核心，不再维护多套测试固件。
 
 ## 固件构建与组装
 
-固件通过 `./build.sh uefi` 构建。其流程在 `build/firmware-workspace/` 独立工作区中进行，不改动 `upstream/` 中的上游子模块：
+固件通过 `./build.sh uefi --target miro` 构建。其流程在 `build/firmware-workspace/` 独立工作区中进行，不改动 `upstream/` 中的上游子模块：
 
 1. `tools/apply_firmware_patches.py` 应用 `patches/firmware/series.json` 中的补丁；
 2. `tools/prepare_product_handoff.py`、`prepare_product_pump.py`、`prepare_product_ui.py`、`prepare_nv_runtime_guard.py` 注入晚期身份检查、事件 pump、菜单界面与变量运行保护；
@@ -38,10 +38,10 @@ GPT 检查结构、CRC、分区重叠和逻辑边界。查询、扫描和启动�
 
 启动 Linux、软件重启或关机前，驻留核心按同一顺序关闭硬件，再退出 Boot Services。
 
-1. 先关闭触屏的 GPI 通道和事件环，确认串行引擎停止，再释放 DMA 缓冲区及 SMMU 域，恢复寄存器、引脚和时钟。它占用前的无效 SMMU 路由也必须恢复，以免改变 USB／UFS 的退出校验。
+1. 先卸载触屏的 `AbsolutePointer`，按启动前保存的值恢复 GPIO162 的中断配置、AVDD 与复位的引脚输出、SPI 四条引脚的复用和方向，再关掉 IOVDD。触屏只占 TLMM 引脚，不用 DMA，也不建 SMMU 域。
 2. 停止 DWC3 端点传输，清空事件环，释放 USB DMA 缓冲区；USB 口处于主机模式时，先断开 USB 设备驱动，停止并复位 xHCI。
 3. 完成 UFS 已排队的传输，同步缓存，安全断开存储通道。USB 和 UFS 各自在停止 DMA 后解绑地址映射并释放页表。
-4. 关闭物理按键和磁吸键盘输入协议，让键盘 MCU 回到复位，恢复 L11B/L14B 的 RPMh 投票、引脚和 SE6 寄存器，释放 QUP1 时钟引用，最后释放显示时钟。
+4. 关闭物理按键输入协议，释放显示时钟。
 
 任何一步无法确认外设已经停止时，固件保留可能仍被 DMA 使用的内存，拒绝继续。整机重启和关机在 `ExitBootServices` 成功后调用 `ResetSystem`。具体实现见[触屏实现](boot/uefi-console.md#触屏)与[电源动作](boot/uefi-console.md#电源动作与退出)。
 
@@ -64,7 +64,7 @@ DWC3 停机时先结束活动端点传输，再清除 `RUN_STOP`。等待 `DEVCT
 
 刷写前只卸载目标文件系统。后续每段写入都会重新确认目标未被挂载、介质与分区未变，写完读回校验，最后同步才报告成功。产品 UFS 每条读写命令最多传输 1 MiB，分成至多四个 256 KiB 的 DMA 段；Fastboot 单次 `fetch` 仍最多返回 256 KiB。
 
-产品的 USB 批量数据用 64 KiB DMA 缓冲，命令仍只占一个 USB 包。USB 事件优先处理，键盘和触屏在批次间继续读取；下载、刷写或擦除时，SimpleInit 的自动启动倒计时暂停。电脑中止读取时，固件等待旧回复结束，确认端点停止后才接受新命令。命令用法见 [UEFI Fastboot](../user/fastboot.md)。
+产品的 USB 批量数据用 64 KiB DMA 缓冲，命令仍只占一个 USB 包。USB 事件优先处理，触屏和物理按键在批次间继续读取；下载、刷写或擦除时，SimpleInit 的自动启动倒计时暂停。电脑中止读取时，固件等待旧回复结束，确认端点停止后才接受新命令。命令用法见 [UEFI Fastboot](../user/fastboot.md)。
 
 Type-C 重插后，固件确认新方向，等当前命令结束并停稳原连接的 DMA，
 再切换 USB3 通道。高速通道初始化失败时会尝试恢复原设置，保留 USB2 连接。
@@ -78,9 +78,9 @@ Type-C 重插后，固件确认新方向，等当前命令结束并停稳原连�
 
 ## SimpleInit 图形菜单与启动画面
 
-固件整合了定制的 SimpleInit 图形菜单，针对 3200×2136 分辨率的手机屏幕进行四倍字体放大：
+固件整合了定制的 SimpleInit 图形菜单，直接使用 GOP 的 1440×3200 竖屏画布，默认 DPI 600、旋转 0°，字体和控件按这个尺寸放大：
 
-* **交互操作**：音量＋/－键移动焦点，电源键确认，同时按两侧音量键返回。其他输入的使用限制见[已知问题](../user/known-issues.md#uefi-菜单与-usb)，后台初始化和标准协议见 [UEFI 设置页面](boot/uefi-console.md#官方磁吸键盘与触控板)；
+* **交互操作**：音量＋/－键移动焦点，电源键确认，同时按两侧音量键返回。其他输入的使用限制见[已知问题](../user/known-issues.md#uefi-菜单与-usb)，后台初始化和标准协议见 [UEFI 设置页面](boot/uefi-console.md)；
 * **菜单选项**：默认选择“启动 Linux”；“从文件启动”可选择 EFI 应用，另有固件设置、UEFI Shell、文件管理器、工具、UEFI 启动项及电源操作；
 * **进度显示**：启动画面实时显示底层硬件初始化的分阶段进度，避免长时间黑屏。
 
@@ -139,8 +139,9 @@ UKI 失败后的后备。它与产品 UKI 共用资源退出检查；UEFI Fastbo
 | `uefi/components/os-boot/` | 操作系统启动文件解析、内存租用与启动会话控制 |
 | `uefi/components/linux-loader/` | Linux 内核与设备树装载器 |
 | `uefi/components/product-handoff/` | 固件交接、晚期内存验证与退出钩子 |
-| `uefi/components/pogo-product/` | 官方磁吸键盘与触控板：QUP1 SE6 I²C、MCU 固件下载、标准输入协议与退出前释放 |
-| `uefi/components/touch-product/` | 触屏：QUP1 SE2 SPI、触控固件下载、原始矩阵到触点、`AbsolutePointer` 与退出前释放 |
+| `uefi/components/pogo-product/` | 原厂磁吸键盘与触控板：QUP1 SE6 I²C、MCU 固件下载、标准输入协议与退出前释放；这部分随产品编译，miro 没有对应硬件 |
+| `uefi/components/miro-touch/` | miro 的触屏：FT3683 位操作 SPI、14 字节报文解析、`AbsolutePointer`、退出前恢复引脚与供电 |
+| `uefi/components/touch-product/` | 上游平板的触屏：QUP1 SE2 硬件 SPI、NT36532 触控固件下载、原始矩阵到触点；随源码保留，miro 不使用 |
 | `uefi/components/product-support/` | GOP 显示适配、内存日志打印与 BDS 支持库 |
 | `uefi/components/usb-host/` | USB 主机模式：Type-C 状态读取、xHCI 与 DMA |
 | `uefi/components/simple-init/` | SimpleInit 菜单与图形渲染组件 |

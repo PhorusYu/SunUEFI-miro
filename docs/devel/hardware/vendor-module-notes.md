@@ -122,7 +122,7 @@ ram@c3f0000 {
     ss-name = "modem", "adsp", "adsp_island", "cdsp", "apss";
 };
 
-/* 我们（sm8750.dtsi:4352） */
+/* 我们（sm8750.dtsi 的 sram@c3f0000） */
 compatible = "qcom,rpmh-stats";
 reg = <0x0 0xc3f0000 0x0 0x400>;
 qcom,qmp = <&aoss_qmp>;

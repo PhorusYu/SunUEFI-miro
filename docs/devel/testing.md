@@ -42,29 +42,31 @@
 ### 标准 rootfs 的硬件验收
 
 验收“换发行版仍可用”时，使用匹配内核、设备树和标准固件目录，安装该发行版
-的 libinput、BlueZ、libfprint／fprintd、libcamera 和 V4L2 工具。不要先安装项目
-专用输入或相机服务再把结果算作标准组件支持。验证下载与安装流程时，使用完整
-产品镜像首次启动；在运行中的旧系统临时执行新程序，只能证明该程序对应的检查。
+的 libinput、PipeWire、BlueZ 和 V4L2 工具。不要先安装项目专用服务再把结果算作
+标准组件支持。验证下载与安装流程时，使用完整产品镜像首次启动；在运行中的旧系统
+临时执行新程序，只能证明该程序对应的检查。
 
 | 链路 | 检查与操作 | 必须满足的结果 |
 | --- | --- | --- |
-| 触控笔 | `libinput list-devices`、`libinput debug-events`；两种笔绘画、悬停、倾角、按钮、手掌、磁吸、120／144 Hz、挂起恢复及固件重载 | 一个物理 tablet-tool，坐标与笔尖一致，抬笔／断连无残留压力；没有 THP／hidraw 用户态解码或 uinput。当前 BlueZ 初始化、弱悬停及 144 Hz 的缺项见笔实现（原文件未收录） |
-| 指纹 | 先核对传感器控制模型、固件许可和录入授权，再通过发行版 fprintd 检查录入、多指、验证、枚举、删除、取消及超时 | 使用已接受的设备控制模型和标准 TEE 接口，不依赖 UIO；不得在禁止 RPMB 写入时运行可能获取 HAT 的录入／验证。当前边界见指纹实现 |
-| 相机 | `cam -l`、`v4l2-compliance`；前后摄逐模式拍照、持续录像，测量尺寸、帧间隔、掉帧和音画同步；检查自动／手动曝光、ISO、白平衡、后摄对焦、闪光和恢复 | libcamera 直接配置 TFE，IPA 使用硬件统计；记录实际曝光和增益的生效帧，ISO 与标定数据一致，不把模式枚举当成完整录像结果。标准路径不依赖 loopback、控制 socket 或软件 ISP。缺项见[相机接口](hardware/camera-controls.md#内核接口与-libcamera) |
+| 显示与触控 | `libinput list-devices`、`libinput debug-events`；切换刷新率与分辨率，按电源键熄屏三秒再亮屏，十指同时按下并逐指抬起，检查边缘坐标和自动旋转 | 面板按 120 Hz 出图，十指各自独立上报、无鬼点；唤醒后回到原画面，无花屏、无内核显示报错 |
+| 音频 | `pactl info`、`wpctl status`、`speaker-test -c2`、`arecord -f S16_LE -c2`；外放左右声道、双麦录音、USB-C 耳机插拔 | UCM2 自动选中 TFA9865 双扬声器和 WCD9395 麦克风，左右声道可分辨，录音两路都有数据，插拔耳机后切换不重启会话 |
+| 相机 | `cam -l`、`v4l2-compliance`；主摄、前摄、长焦、超广角逐模式拍照与录像，检查曝光、增益和恢复 | libcamera 直接配置 TFE，IPA 使用硬件统计，实际曝光和增益按帧生效；标准路径不依赖 loopback、控制 socket 或软件 ISP。当前四颗传感器都不在 I2C 上应答、主摄 OVX8000 未出图，这一行等出图后再执行，缺项见[相机接口](hardware/camera-controls.md#内核接口与-libcamera) |
 
 记录实际软件版本、物理操作、设备节点和结果。只出现设备、驱动 probe 成功或
 `v4l2-compliance` 的非开流检查通过，都不能替代上述功能验收。
 
-相机迁移要检查全新安装和旧版升级。全新安装不包含 `piano-camerad`、
-`v4l2loopback` 或项目控制 socket；旧版升级后卸载这些组件，再通过
-发行版的 libcamera 和 PipeWire 用普通应用打开两颗相机。预览、拍照、
-带声音录像、自动和手动控件均应可用，停流重开和睡眠恢复后重复检查。
+miro 没有触控笔、红外发射、RGB 灯效和侧边指纹，也没有可拆的键盘套，上游 piano
+平板对应的验收项在这里不适用。
+
+相机切到标准路径后还要检查全新安装和旧版升级：全新安装不包含 `piano-camerad`、
+`v4l2loopback` 或项目控制 socket；旧版升级后卸载这些组件，再通过发行版的
+libcamera 和 PipeWire 用普通应用打开摄像头。主摄出图之前这项检查无法执行。
 
 ## CI 检查
 
 GitHub Actions 的 **Build products** 首先运行 `./build.sh check --group ci`。
 它用固定的公开源码检查启动回退、Fastboot、NVRAM 掉电恢复、运行时变量、
-整机重启、相机运行和原生打包。内核更新检查用系统自带的 `kernel-install`、
+整机重启、相机相关的主机解析和原生打包。内核更新检查用系统自带的 `kernel-install`、
 `bootctl` 和 `ukify` 生成和清理启动项，并检查更新失败时旧项仍可用。
 发往 `main` 的 PR 只跑这一步，不使用发布密钥，不构建镜像。
 

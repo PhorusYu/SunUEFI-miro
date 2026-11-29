@@ -1,24 +1,29 @@
 # miro 蓝牙配置
 
-
-UEFI 启动时从原厂 `persist` 只读获取蓝牙地址，通过设备树的标准 `local-bd-address` 属性交给 Linux。HCI 核心与 QCA 驱动完成控制器配置，原版 BlueZ 可以直接使用，不需要项目的地址初始化程序。公共镜像和 ESP 不保存某台手机的 MAC，安装器不改写设备专属地址。
+miro 的蓝牙是 WCN7861，走 QCA 的 `hci_qca`／`btqca`。UEFI 启动时从原厂
+`persist` 只读获取蓝牙地址，通过设备树的标准 `local-bd-address` 属性交给 Linux。
+HCI 核心与 QCA 驱动完成控制器配置，原版 BlueZ 可以直接使用，不需要项目的
+地址初始化程序。公共镜像和 ESP 不保存某台手机的 MAC，安装器不改写设备专属地址。
 
 ## 板级 NVM 与连接距离
 
-WCN7861 使用 p81 板级 `brhbtnv20.b2e`，蓝牙键鼠等外设的连接距离正常。
-[`piano-bluetooth-nvm.dtso`](../../../linux/dts/piano-bluetooth-nvm.dtso) 已接入共用设备树构建，只替换 NVM，rampatch 保持 `brhbtfw20.tlv`。
+WCN7861 使用 p81 板级 `brhbtnv20.b2e`，蓝牙键鼠等外设的连接距离正常；
+耳机与 A2DP 播放可用，UART 速率为 3.2 Mbps。
+[`piano-bluetooth-nvm.dtso`](../../../linux/dts/piano-bluetooth-nvm.dtso) 已接入
+共用设备树构建，只替换 NVM，rampatch 保持 `brhbtfw20.tlv`。
 
 控制器初始化时报告的 board ID 为 `0x0000`，驱动无法自动选出板级文件。
 通用 `brhbtnv20.bin` 缺少 p81 射频前端校准，会导致外设只能在约 20 cm 内连接。
-板级文件随共用固件提供，与原厂 `bluetooth_a` 中的同名文件一致；此修复不改变本机蓝牙地址的来源。
+板级文件随共用固件提供，与原厂 `bluetooth_a` 中的同名文件一致；此修复不改变
+本机蓝牙地址的来源。
 
 ## 地址来源与内核接口
 
-同机原厂 Android 的 `BluetoothAddress::GetLocalAddress` 从
+原厂 Android 的 `BluetoothAddress::GetLocalAddress` 从
 `/mnt/vendor/persist/bluetooth/.bt_nv.bin` 读取六字节地址，再反转字节顺序。
 已核对的原厂文件是 raw6 格式，没有额外记录头；Android 的 AIDL 实现依赖这份
-QTI HIDL 库。分析依据是原厂 `OS3.0.309.0.WPYCNXM` 的二进制与 persist 文件，
-没有假定芯片提供可直接读取的 OTP 地址。
+QTI HIDL 库。分析依据是原厂固件里的二进制与 persist 文件，没有假定芯片提供
+可直接读取的 OTP 地址。
 
 Linux 的 `hci_qca.c` / `btqca.c` 在控制器仍使用固件默认地址时，要求引导端提供
 `local-bd-address`。HCI 核心读取该属性，再调用已有的 `qca_set_bdaddr()`。
@@ -32,7 +37,7 @@ QCA 驱动没有读取这个 ext4 文件的 NVMEM／OTP provider。不能只添�
 转换为已有的设备树属性。`qcom,local-bd-address-broken` 是字节序兼容标志，
 不能代替地址来源。
 
-## 固件初始化与系统交接
+## 固件初始化与交给 Linux
 
 [`PianoBluetoothAddress.c`](../../../uefi/components/board-identity/PianoBluetoothAddress.c)
 在 UFS 文件系统就绪后查找唯一的原厂 `persist` 卷，仅以读模式打开
@@ -50,6 +55,4 @@ QCA 驱动没有读取这个 ext4 文件的 NVMEM／OTP provider。不能只添�
 标准 EFI 设备树修正、Linux EFI 启动会话和旧 BOOTv2 路径共用同一份地址。
 只处理唯一的板载 WCN7850／WCN7861 节点，保留调用者已提供的有效地址，
 为空或缺失时填入 `local-bd-address`。配套固件必须与移除地址初始化程序的 BSP
-一起更新；旧固件不会自动获得这项交接能力。
-
-蓝牙手写笔连接、压感绘画和轻捏反馈的实现见触控笔协议（原文件未收录）。
+一起更新；旧固件不会自动获得这项能力。

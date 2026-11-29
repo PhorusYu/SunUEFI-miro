@@ -1,6 +1,6 @@
 # UEFI Fastboot
 
-UEFI Fastboot 是 SunUEFI 运行期间在后台提供的 USB Fastboot 服务，用来读日志、截图、读写分区和请求启动。屏幕白屏、没有菜单时也能用。固件把控制权交给 Linux 时，它随之退出。
+UEFI Fastboot 是 SunUEFI 在手机上运行期间于后台提供的 USB Fastboot 服务，用来读日志、截图、读写分区和请求启动。屏幕白屏、没有菜单时也能用。固件把控制权交给 Linux 时，它随之退出。
 
 ## 和另外两个 Fastboot 的区别
 
@@ -12,12 +12,14 @@ UEFI Fastboot 是 SunUEFI 运行期间在后台提供的 USB Fastboot 服务，�
 
 下面所有命令都带 `-s SunUEFI-piano`，确保操作的是 UEFI 服务，而不是原厂 Bootloader。服务在 UEFI 菜单、固件设置和 Shell 里一直保持连接，切换页面不会退出。
 
+`SunUEFI-piano` 和 `getvar product` 返回的 `piano-sunuefi` 是固件里固定的字符串，和磁盘标签 `LABEL=PIANOROOT` 一样沿用项目早期的命名，与设备代号 `miro` 无关，照原样输入即可。
+
 启动失败时，只要 USB 连接仍正常，错误提示页会保留状态、日志和截图命令。
 `reboot` 或 `continue` 请求重启，固件先保存设置、完成存储写入并安全关闭外设。
 `OKAY` 表示请求已收到。若手机停在错误页，长按电源重启，在早期选择页按音量上
 返回 Android。
 
-USB 口插着 OTG 转接头和键盘、U 盘等设备时，这个口给这些设备使用，UEFI Fastboot 不在线。拔下设备、接回电脑后恢复。
+USB-C 口接着 OTG 转接头等外接设备时，这个口由外接设备占用，UEFI Fastboot 不在线。拔下设备、改用数据线连电脑后恢复。
 
 ## 查看状态
 
@@ -41,7 +43,7 @@ fastboot -s SunUEFI-piano oem screenshot
 fastboot -s SunUEFI-piano get_staged uefi-screenshot.bmp  # 24 位 BMP
 ```
 
-截图读取的是帧缓冲，不一定是物理屏幕此刻显示的内容。
+截图读取的是帧缓冲，不一定是屏幕此刻显示的内容。
 
 ## 读取分区
 
@@ -49,7 +51,7 @@ fastboot -s SunUEFI-piano get_staged uefi-screenshot.bmp  # 24 位 BMP
 fastboot -s SunUEFI-piano fetch 分区名 文件
 ```
 
-只读。单次请求最多 256 KiB，fastboot 工具会自动分块。
+只读。单次请求受 `getvar max-fetch-size` 报告的上限约束（默认 64 KiB，最大 256 KiB），fastboot 工具会自动分块。
 
 ## 刷写分区
 
