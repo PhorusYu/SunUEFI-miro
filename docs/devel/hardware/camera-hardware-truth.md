@@ -209,3 +209,43 @@ MTP 的模板数值**。
 
 本机已确认可用的读取方式：`super` 用 loop + 偏移读取（EROFS），不需要
 device-mapper（内核里没有）。
+
+## 地址曝光：厂商日志直接给出 slave_addr
+
+从 Android 抓到的 dmesg 里，相机 probe 时每个传感器都打印了地址与芯片 ID：
+
+```
+miro_sunny_ovx8000_wide_i   slot:0  slave_addr:0x20  sensor_id:0x5650
+miro_sunny_ov20b40_front_i  slot:1  slave_addr:0x20  sensor_id:0x2042
+miro_ofilm_s5kjn5_tele3x_i  slot:3  slave_addr:0x5a  sensor_id:0x38e5
+miro_ofilm_s5kkd1_ultra_i   slot:2  slave_addr:0x5a  sensor_id:0x4841
+```
+
+因此 Linux 侧探测过的 `0x54` 是模组 EEPROM（GT24P128F），主摄本体在 **0x20**；
+0x54 不受复位影响也印证了它是 EEPROM。
+
+## 还差一路电源：cam_vaf
+
+厂商 `qcom,cam-sensor0` 的 `regulator-names` 是五项：
+
+```
+"cam_vio", "cam_vdig", "cam_clk", "cam_vana", "cam_vaf"
+```
+
+我们只做了 vio / vdig / vana / mclk 四项。`cam_vaf` 解析出来是
+**`pm_humu_l7`**（即 pm8550 的 ldo7），是 VCM 马达那一路，从来没有上电过。
+
+主板级 DTS 里 ldo7 现有定义是 `vreg_l7b_1p8`（1.8 V，MTP 模板值），
+需要按厂商实测电压改成 2.8 V 并接到探测节点上。
+
+## 已试过的组合（0x20 均无应答）
+
+| 组合 | 结果 |
+| --- | --- |
+| MCLK 先于电源 + 复位高 | 无 |
+| MCLK 先于电源 + 复位低 | 无 |
+| 电源先于 MCLK + 复位低 | 无 |
+| 电源先于 MCLK + 复位高 | 无 |
+| EEPROM 0x54（对照组） | 一直正常应答 |
+
+四种时序组合都不行，加上 cam_vaf 缺失这个事实，下一步就是补上第四路电源再试。
