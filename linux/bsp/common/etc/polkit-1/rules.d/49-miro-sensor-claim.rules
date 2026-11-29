@@ -1,0 +1,16 @@
+// 允许占用传感器（加速度计/光线/距离），无条件放行。
+//
+// net.hadess.SensorProxy 的 claim 方法用 polkit 的
+// net.hadess.SensorProxy.claim-sensor 校验调用方，该 action 的策略是
+// allow_active=yes。gnome-shell 在会话启动的瞬间就调用 ClaimAccelerometer，
+// 那时 logind 还没把会话标记为 active，polkit 拒绝，mutter 就此放弃且不再重试，
+// 表现就是屏幕永远不旋转。
+//
+// 传感器读数不构成授权意义上的敏感资源（能否读取取决于谁能访问这个 D-Bus
+// 服务本身），这里直接放行以消除会话启动的时序依赖。
+// 改完必须重新登录才会生效：当前会话里的 mutter 不会重新尝试。
+polkit.addRule(function(action, subject) {
+    if (action.id == "net.hadess.SensorProxy.claim-sensor") {
+        return polkit.Result.YES;
+    }
+});

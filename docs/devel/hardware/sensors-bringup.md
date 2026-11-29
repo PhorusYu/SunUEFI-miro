@@ -155,3 +155,40 @@ Accelerometer orientation changed: right-up    ← 横握
 
 `mutter` 在会话启动时就查询一次"有没有加速度计"，那时这些标记还不存在（udev 规则是
 登录之后加的），于是它没有接管旋转。**注销重新登录**（或重启）之后自动旋转才会生效。
+
+## 自动旋转的最后一环：polkit 授权
+
+补完 udev 标记与矩阵之后，姿态判定已经正确（`monitor-sensor` 能看到 normal 与
+right-up 的切换），但屏幕仍然不转。日志里是这一行：
+
+```
+gnome-shell: Failed to release accelerometer:
+  GDBus.Error:org.freedesktop.DBus.Error.AccessDenied: Not Authorized: Sensor claim not allowed
+```
+
+`iio-sensor-proxy` 的 claim 方法会走 polkit：
+
+```c
+polkit_authority_check_authorization_sync (auth, subject,
+    "net.hadess.SensorProxy.claim-sensor", ...);
+```
+
+该 action 的策略是 `allow_active=yes`。问题在时序：`gnome-shell` 在会话启动的瞬间
+就调用 `ClaimAccelerometer`，那时 logind 还没把会话标记为 active，polkit 拒绝，
+mutter 就此放弃且**不再重试**。
+
+解法是加一条 polkit 规则（`49-miro-sensor-claim.rules`，已放进 BSP 树）对这个
+action 直接放行：
+
+```javascript
+polkit.addRule(function(action, subject) {
+    if (action.id == "net.hadess.SensorProxy.claim-sensor") {
+        return polkit.Result.YES;
+    }
+});
+```
+
+验证：`pkcheck --action-id net.hadess.SensorProxy.claim-sensor --process $$`
+返回 `polkit\56result=yes`。
+
+规则生效后必须**重新登录**，当前会话里的 mutter 已经放弃，不会重新尝试。
