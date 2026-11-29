@@ -1,0 +1,305 @@
+########## qcom_cpuss_sleep_stats.ko
+&t_info->stats_reset_lock
+.llvm_addrsig
+.rela.data.qcom_cpuss_sleep_stats
+.rela.rodata.qcom_cpuss_stats_table
+.rela.text.qcom_cpuss_sleep_stats_probe
+3Cannot reset lpm hw count and residency
+APSS_CL_LPM_RESIDENCY_CNTR_CFG
+APSS_CPU_LPM_RESIDENCY_CNTR_CFG_n
+APSS_LPM_COUNTER_CPUx_C1_LO_VAL
+APSS_LPM_COUNTER_CPUx_C2D_LO_VAL
+APSS_LPM_COUNTER_CPUx_C3_LO_VAL
+APSS_LPM_COUNTER_CPUx_C4_LO_VAL
+APSS_LPM_RESIDENCY_C2_D2_CNTR_n
+APSS_LPM_RESIDENCY_C3_CNTR_n
+APSS_LPM_RESIDENCY_C4_D4_CNTR_n
+C1_count
+C2D_count
+C3_count
+C4_count
+D1_count
+D2D_count
+D3_count
+D4_count
+__UNIQUE_ID___addressable_cleanup_module387
+__UNIQUE_ID___addressable_init_module386
+complete_stats
+debugfs_create_dir
+debugfs_create_file
+debugfs_remove
+description=Qualcomm Technologies, Inc. (QTI) CPUSS sleep stats driver
+l3_seq_lpm_cfg
+l3_seq_lpm_cntr_cfg
+l3_seq_lpm_size
+name=qcom_cpuss_sleep_stats
+per_cpu_lpm_cfg
+per_cpu_lpm_cfg_size
+qcom,cpuss-sleep-stats
+qcom,cpuss-sleep-stats-v2
+qcom,cpuss-sleep-stats-v3
+qcom_cpuss_all_stats_fops
+qcom_cpuss_all_stats_open
+qcom_cpuss_all_stats_show
+qcom_cpuss_cntr_v1_offsets
+qcom_cpuss_cntr_v2_offsets
+qcom_cpuss_cntr_v3_offsets
+
+########## qcom_cpuss_sleep_stats_v4.ko
+.llvm_addrsig
+.rela.data.qcom_cpuss_sleep_stats_v4
+.rela.rodata.qcom_cpuss_stats_v4_table
+.rela.text.qcom_cpuss_sleep_stats_v4_probe
+CL0_CL5_Count
+CL1_CL5_Count
+SS3_Count
+__UNIQUE_ID___addressable_cleanup_module387
+__UNIQUE_ID___addressable_init_module386
+count_regs
+debugfs_create_dir
+debugfs_create_file
+debugfs_remove
+description=Qualcomm Technologies, Inc. (QTI) CPUSS sleep stats v4 driver
+name=qcom_cpuss_sleep_stats_v4
+qcom,cpuss-sleep-stats-v4
+qcom_cpuss_cntr_offsets
+qcom_cpuss_sleep_stats
+qcom_cpuss_sleep_stats_remove
+qcom_cpuss_sleep_stats_v4
+qcom_cpuss_sleep_stats_v4_probe
+qcom_cpuss_stats_v4_table
+qcom_stats_count_fops
+qcom_stats_count_open
+qcom_stats_count_show
+qcom_stats_prvdata
+qcom_stats_residency_fops
+qcom_stats_residency_open
+qcom_stats_residency_show
+stats_config
+
+########## qcom_lpm.ko
+"state:%d qos-us:%lld sleep-us:%llu reason:%#llx", REC->idx, REC->qos, REC->sleep, REC->reason
+.llvm_addrsig
+.rela.data.__SCK__tp_func_lpm_gov_select
+.rela.text.__traceiter_lpm_gov_select
+__SCK__tp_func_lpm_gov_select
+__UNIQUE_ID___addressable_init_module518
+__bpf_trace_lpm_gov_select
+__bpf_trace_tp_map_lpm_gov_select
+__event_lpm_gov_select
+__per_cpu_offset
+__probestub_lpm_gov_select
+__tpstrtab_lpm_gov_select
+__traceiter_lpm_gov_select
+__tracepoint_lpm_gov_select
+attr_sleep_disabled
+btf_trace_lpm_gov_select
+cluster_lpm
+cpuidle_governor_latency_req
+description=Qualcomm Technologies, Inc. cpuidle LPM governor
+event_class_lpm_gov_select
+get_cluster_sleep_time
+history_lpm
+lpm_cluster
+lpm_cluster_gov_probe
+lpm_cluster_gov_probe.gov_ops_registered
+lpm_cluster_gov_remove
+lpm_cpu
+lpm_cpu_data
+lpm_cpu_qos_notify
+lpm_disable_device
+lpm_enable_device
+lpm_gov_attr_group
+lpm_gov_attrs
+lpm_gov_select
+lpm_governor
+lpm_history
+lpm_idle_enter
+lpm_idle_exit
+lpm_offline_cpu
+lpm_online_cpu
+lpm_reflect
+lpm_select
+name=qcom_lpm
+perf_trace_lpm_gov_select
+print_fmt_lpm_gov_select
+
+########## smp2p_sleepstate.ko
+.llvm_addrsig
+.rela.data.smp2p_sleepstate_driver
+.rela.text.smp2p_sleepstate_probe
+__UNIQUE_ID___addressable_init_module482
+description=SMP2P SLEEP STATE
+failed to get irq for smp2p_sleep_state
+name=smp2p_sleepstate
+qcom,smp2p-sleepstate
+qcom_smem_state_get
+qcom_smem_state_update_bits
+sleepstate_pm_nb
+sleepstate_pm_notifier
+smp2p-sleepstate
+smp2p-sleepstate-in
+smp2p_sleepstate
+smp2p_sleepstate_driver
+smp2p_sleepstate_handler
+smp2p_sleepstate_init
+smp2p_sleepstate_probe
+
+########## powersave.ko
+.llvm_addrsig
+3%s %s: Failed to add freq constraint for CPU %d (%d)
+3%s %s: cpufreq_cpu_get failed for CPU %d
+__UNIQUE_ID___addressable_cleanup_module337
+__UNIQUE_ID___addressable_init_module336
+cpufreq_cpu_get
+cpufreq_cpu_put
+cpufreq_dev_list
+cpufreq_device
+cpufreq_list_lock
+freq_index
+freq_qos_add_request
+freq_qos_remove_request
+freq_qos_update_request
+match_freq_index
+max_freq_index
+target_freq_rate
+
+########## unionpower.ko
+.llvm_addrsig
+__UNIQUE_ID___addressable_cleanup_module337
+__UNIQUE_ID___addressable_init_module336
+frame_count
+vsync_count
+
+########## ddr_cdev.ko
+.llvm_addrsig
+.rela.data.ddr_cdev_driver
+.rela.text.ddr_cdev_probe
+DDR bus width read error:%d
+DDR frequency read error:%d
+Error placing DDR freq request. err:%d
+Error placing DDR freq%u. err:%d
+No DDR frequency
+No DDR frequency entries
+__UNIQUE_ID___addressable_cleanup_module351
+__UNIQUE_ID___addressable_init_module350
+ddr-cdev
+ddr_cdev
+ddr_cdev_driver
+ddr_cdev_match
+ddr_cdev_ops
+ddr_cdev_probe
+ddr_cdev_remove
+ddr_get_cur_state
+ddr_get_max_state
+ddr_set_cur_state
+freq_table_size
+name=ddr_cdev
+qcom,bus-width
+qcom,ddr-cooling-device
+qcom,freq-table
+
+########## memlat.ko
+.llvm_addrsig
+3qcom-memlat: error reading pmu counters on cpu%d: %d
+3qcom-memlat: failed to configure freq_map for %s
+3qcom-memlat: failed to failed to set freq_scale_ceil on %s
+3qcom-memlat: failed to failed to set freq_scale_floor on %s
+3qcom-memlat: failed to get grp adaptive current frequency
+3qcom-memlat: failed to get mon current frequency
+3qcom-memlat: failed to set freq_scale_pct for %s
+3qcom-memlat: failed to set max_freq :%d
+3qcom-memlat: failed to set max_freq for %s
+3qcom-memlat: failed to set min_freq :%d
+3qcom-memlat: failed to set min_freq for %s
+3qcom-memlat: mist 0714 mi_dflt_latency_update_cb on cpu%d now:%llu ,new_time: %llu 
+3qcom-memlat: mist 22 calculate_sampling_stats idle_sample 
+3qcom-memlat: mist 33 calculate_sampling_stats normal 
+3qcom-memlat: mist 44 process_raw_ctrs  num_evs%d
+CPU freq (MHz)	Mem freq (kHz)
+DCVS_DDR
+DCVS_DDRQOS
+MEMLAT_ADAPTIVE_HIGH_FREQ
+MEMLAT_ADAPTIVE_LOW_FREQ
+MEMLAT_FREQ_SCALE_CEIL_MHZ
+MEMLAT_FREQ_SCALE_FLOOR_MHZ
+MEMLAT_FREQ_SCALE_PCT
+MEMLAT_GET_ADAPTIVE_CUR_FREQ
+MEMLAT_GET_CUR_FREQ
+MEMLAT_MON_FREQ_MAP
+MEMLAT_SET_EFFECTIVE_FREQ_METHOD
+MEMLAT_SET_MAX_FREQ
+MEMLAT_SET_MIN_FREQ
+NUM_COMMON_EVS
+NUM_DCVS_HW_TYPES
+NUM_DCVS_PATHS
+NUM_GRP_EVS
+NUM_MEMLAT_TYPES
+NUM_MON_TYPES
+__UNIQUE_ID___addressable_cleanup_module459
+__UNIQUE_ID___addressable_init_module458
+__per_cpu_offset
+adaptive_cur_freq
+adaptive_high_freq
+adaptive_low_freq
+calculate_sampling_stats
+cpu_stats
+cpufreq_memfreq_map
+
+########## bwmon.ko
+.llvm_addrsig
+DCVS_DDR
+DCVS_DDRQOS
+NUM_DCVS_HW_TYPES
+NUM_DCVS_PATHS
+__UNIQUE_ID___addressable_cleanup_module532
+__UNIQUE_ID___addressable_init_module531
+bwmon_update_cur_freq
+count_shift
+cpufreq_cpu_get_raw
+cur_freq
+cur_freqs
+dcvs_freq
+down_count
+dst_freq
+hw_max_freq
+hw_min_freq
+hyst_trigger_count
+invalid num of low power cpufreqs
+max_freq
+max_low_power_cluster_freqs
+mi_dflt_bwmon_update_cur_freq_hook
+min_freq
+qcom,bus-width
+qcom,bwmon
+qcom,bwmon2
+qcom,bwmon3
+qcom,bwmon4
+qcom,bwmon5
+qcom,byte-mid-mask
+qcom,byte-mid-match
+qcom,count-unit
+qcom,dcvs-hw-type
+qcom,hw-timer-hz
+qcom,map-ne
+qcom,mport
+qcom,second-vote
+qcom,secondary-map
+qcom,target-dev
+sched_boost_freq
+show_cur_freq
+show_down_count
+show_hyst_trigger_count
+show_max_freq
+show_max_low_power_cluster_freqs
+
+########## c1dcvs_scmi_v2.ko
+.llvm_addrsig
+PARAM_EFREQ_THRESH
+__UNIQUE_ID___addressable_cleanup_module354
+__UNIQUE_ID___addressable_init_module353
+efreq_thresh
+qcom,c1dcvs-v2
+show_efreq_thresh
+store_efreq_thresh
+

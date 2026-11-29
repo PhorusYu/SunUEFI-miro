@@ -1,0 +1,185 @@
+########## 1. 全部 DT 兼容字符串（厂商支持的硬件清单）
+    20  qcom,vidc
+    16  qcom,msm-cvp
+    15  qcom,smmu
+    10  qcom,cam-icp
+     9  qcom,csiphy-v2
+     9  qcom,bam-v1
+     8  qcom,qcedev
+     8  qcom,dsi-ctrl-hw-v2
+     7  qcom,sw-power-collapse
+     7  qcom,smp2p
+     7  qcom,power-collapse-delay
+     7  qcom,pm-qos-latency-us
+     7  qcom,max-ssr-allowed
+     7  qcom,max-secure-instances
+     7  qcom,hw-resp-timeout
+     7  qcom,dsp-resp-timeout
+     7  qcom,dsp-enabled
+     7  qcom,domain-attr-non-fatal-faults
+     7  qcom,debug-timeout
+     6  qcom,vfe680
+     6  qcom,vfe175
+     6  qcom,vfe170
+     6  qcom,vfe-lite680
+     6  qcom,vdd-voltage-level
+     6  qcom,rproc-handle
+     6  qcom,remote-pid
+     6  qcom,mdss-dsi-sticky
+     6  qcom,mdss
+     6  qcom,interconnect
+     6  qcom,enable
+     6  qcom,csid680
+     6  qcom,csid175
+     6  qcom,csid170
+     6  qcom,csid-lite680
+     6  qcom,cam-cpas-cdm1
+     5  qcom,wlan
+     5  qcom,vreg
+     5  qcom,swr-tx-port-params
+     5  qcom,sde-kms
+     5  qcom,scaling-exceptions
+     5  qcom,param-override-seq
+     5  qcom,msm-audio-ion
+     5  qcom,msc-name
+     5  qcom,eeprom
+     5  qcom,dsi-phy-v4
+     5  qcom,client-id
+     5  qcom,actuator
+     4  qcom,wait
+     4  qcom,waipio-cvp
+     4  qcom,volcano-vidc
+     4  qcom,usb-ssphy-qmp-usb3-or-dp
+     4  qcom,usb-ssphy-qmp-dp-combo
+     4  qcom,tuna-vidc
+     4  qcom,system
+     4  qcom,sn-nci
+     4  qcom,smem
+     4  qcom,sm8750-vidc-v2
+     4  qcom,sm8750-vidc
+     4  qcom,sm8650-vidc-v2
+     4  qcom,sm8650-vidc
+
+########## 2. sysfs / debugfs / proc 接口
+/proc/mi_mem_engine
+/proc/mi_mem_engine/scene_tid
+/proc/mi_mem_engine/sf_pid
+/proc/self/cwd/vendor/qcom/opensource/wlan/qcacld-3.0/cmn/dp/inc/cdp_txrx_cmn.h
+/proc/self/cwd/vendor/qcom/opensource/wlan/qcacld-3.0/cmn/dp/inc/cdp_txrx_ctrl.h
+/proc/self/cwd/vendor/qcom/opensource/wlan/qcacld-3.0/cmn/dp/wifi3.0/dp_internal.h
+/proc/self/cwd/vendor/qcom/opensource/wlan/qcacld-3.0/cmn/dp/wifi3.0/monitor/dp_mon.h
+/proc/self/cwd/vendor/qcom/opensource/wlan/qcacld-3.0/cmn/hal/wifi3.0/hal_generic_api.h
+/proc/self/cwd/vendor/qcom/opensource/wlan/qcacld-3.0/cmn/qdf/inc/qdf_list.h
+/proc/self/cwd/vendor/qcom/opensource/wlan/qcacld-3.0/cmn/target_if/mlme/vdev_mgr/inc/target_if_vdev_mgr_tx_ops.h
+/proc/self/cwd/vendor/qcom/opensource/wlan/qcacld-3.0/cmn/umac/cmn_services/obj_mgr/inc/wlan_objmgr_pdev_obj.h
+/sys/common/src/wlan_qct_sys.c
+/sys/kernel/cnss/recovery
+/sys/kernel/cnss/tme_opt_file_download
+/sys/kernel/debug/camera/ife/isp_irq_inject
+/sys/legacy/src/platform/src/sys_wrapper.c
+/sys/legacy/src/system/src/mac_init_api.c
+/sys/legacy/src/utils/src/parser_api.c
+
+########## 3. 热管理相关模块
+--- thermal_config
+.rela.rodata.thermal_dbgfs_config_fops
+3%s:%s Error creating thermal config debugfs. err:%d
+3%s:%s Error creating thermal debugfs directory. err:%d
+3%s:%s No thermal zone for sensor:%s. err:%d
+3%s:%s No thermal zone for sensor:%s. err:%ld
+description=Thermal Zone config debug driver
+name=thermal_config
+thermal
+thermal_config
+thermal_config_init
+--- mi_thermal_interface
+3%s:Thermal: Can not parse mi_powersave node, return %d
+3%s:Thermal: Can not parse thermal message node, return %d
+3%s:can not find thermal kobj
+3%s:can not find thermal_sd
+3%s:destroy_thermal_message_node
+MCA_EVENT_THERMAL_BOARD_TEMP_CHANGE
+MCA_EVENT_TYPE_THERMAL_TEMP
+MCA_EVENT_WIRELESS_SW_SET_THERMAL_ICHG
+MCA_EVENT_WIRELESS_THERMAL_PHONE_FLAG
+PANEL_EVENT_NOTIFIER_CLIENT_THERMAL
+--- qti_qmi_cdev
+3%s:%s Cooling register failed for %s, ret:%ld
+description=QTI QMI cooling device driver
+error reading qcom,insance-id. ret:%d
+qcom,instance-id
+qcom,qmi-cooling-devices
+qcom,qmi-dev-name
+qmi-cooling-device
+qmi_cooling_device
+qmi_register_cooling_device
+thermal_cooling_device_unregister
+--- qti_userspace_cdev
+description=Userspace cooling device driver
+devm_thermal_of_cooling_device_register
+error reading qcom,max-level. ret:%d
+qcom,max-level
+qcom,userspace-cooling-devices
+--- qti_cpufreq_cdev
+description=Qualcomm Technologies, Inc. cpufreq cooling driver
+qcom,cpufreq-cdev
+qcom,cpus
+thermal-cpu/cdev:online
+thermal_cooling_device_register
+thermal_cooling_device_unregister
+--- qti_devfreq_cdev
+description=Qualcomm Technologies, Inc. devfreq cooling device driver
+qcom,devfreq
+qcom,devfreq-cdev
+thermal_cooling_device_register
+thermal_cooling_device_unregister
+--- bcl_soc
+bcl_soc_set_trip_hyst
+devm_thermal_of_zone_register
+qcom,msm-bcl-soc
+thermal_cdev_update
+thermal_zone_device_update
+trip_val
+--- mca_charger_thermal
+.rela.data.mca_charger_thermal_driver
+.rela.text.mca_set_wls_charger_thermal_remove
+.rela___ksymtab+mca_set_wls_charger_thermal_remove
+MCA_CHARGE_LOG_ID_THERMAL
+MCA_EVENT_THERMAL_BOARD_TEMP_CHANGE
+MCA_EVENT_WIRELESS_SW_SET_THERMAL_ICHG
+MCA_EVENT_WIRELESS_THERMAL_PHONE_FLAG
+MCA_THERMAL_WIRED_CHG_CURR
+MCA_THERMAL_WIRED_CHG_CURR2
+MCA_THERMAL_WIRED_CTRL_LIMIT
+
+########## 4. GPU 电源管理（msm_kgsl）
+"ctx=%u ctx_prio=%d ts=%u inflight=%d recovery=%s flags=%s start=%llu retire=%llu rb_id=%d, r/w=%x/%x, q_inflight=%d, dq_id=%u, submitted_to_rb=%llu retired_on_gmu=%llu active=%llu", REC->id, REC->prio, REC->timestamp, REC->inflight, REC->recovery ? __print_flags(REC->fault_recovery, "|", { ((((1UL))) << (KGSL_FT_OFF)), "off" }, { ((((1UL))) << (KGSL_FT_REPLAY)), "replay" }, { ((((1UL))) << (KGSL_FT_SKIPIB)), "skipib" }, { ((((1UL))) << (KGSL_FT_SKIPFRAME)), "skipframe" }, { ((((1UL))) << (KGSL_FT_DISABLE)), "disable" }, { ((((1UL))) << (KGSL_FT_TEMP_DISABLE)), "temp" }, { ((((1UL))) << (KGSL_FT_THROTTLE)), "throttle"}, { ((((1UL))) << (KGSL_FT_SKIPCMD)), "skipcmd" }) : "none", REC->flags ? __print_flags(REC->flags, "|", { 0x00000002, "MARKER" }, { 0x00000008, "CTX_SWITCH" }, { 0x00000400, "SYNC" }, { 0x00000100, "EOF" }, { 0x00000800, "PWR_CONSTRAINT" }, { 0x00000004, "IB_LIST" }) : "none", REC->start, REC->retire, REC->rb_id, REC->rptr, REC->wptr, REC->q_inflight, REC->dispatch_queue, REC->submitted_to_rb, REC->retired_on_gmu, REC->active
+"cur_rb_lvl=%d rptr=%x wptr=%x rbbase=%x new_rb_lvl=%d rptr=%x wptr=%x rbbase=%x", REC->cur_level, REC->cur_rptr, REC->cur_wptr, REC->cur_rbbase, REC->new_level, REC->new_rptr, REC->new_wptr, REC->new_rbbase
+"cur_rb_lvl=%d rptr=%x wptr=%x rbbase=%x prev_rb_lvl=%d rptr=%x wptr_preempt_end=%x wptr=%x rbbase=%x", REC->cur_level, REC->cur_rptr, REC->cur_wptr, REC->cur_rbbase, REC->new_level, REC->new_rptr, REC->new_wptr_end, REC->new_wptr, REC->new_rbbase
+"cur_rb_lvl=%d rptr=%x wptr_preempt_end=%x wptr=%x rbbase=%x new_rb_lvl=%d rptr=%x wptr=%x rbbase=%x", REC->cur_level, REC->cur_rptr, REC->cur_wptr_end, REC->cur_wptr, REC->cur_rbbase, REC->new_level, REC->new_rptr, REC->new_wptr, REC->new_rbbase
+"d_name=%s constraint_type=%s constraint_value=%u status=%s", __get_str(device_name), __print_symbolic(REC->type, { 0, "None" }, { 1, "Pwrlevel" }, { 2, "L3_none" }, { 3, "L3_pwrlevel" }), REC->value, REC->on ? "ON" : "OFF"
+"d_name=%s ctx=%u constraint_type=%s constraint_subtype=%s", __get_str(device_name), REC->id, __print_symbolic(REC->type, { 0, "None" }, { 1, "Pwrlevel" }, { 2, "L3_none" }, { 3, "L3_pwrlevel" }), __print_symbolic(REC->sub_type, { 0, "Min" }, { 1, "Max" })
+"d_name=%s pwrlevel=%d freq=%d prev_pwrlevel=%d prev_freq=%d", __get_str(device_name), REC->pwrlevel, REC->freq, REC->prev_pwrlevel, REC->prev_freq
+"d_name=%s pwrlevel=%u bus=%u avg_bw=%u", __get_str(device_name), REC->pwrlevel, REC->bus, REC->avg_bw
+"done switch to id=%d from id=%d level=%x ticks=%llu", REC->next, REC->cur, REC->level, REC->ticks
+"gmu_freq=%ld gmu_prev_freq=%ld", REC->freq, REC->prev_freq
+"rb level=%d oldctx=%u newctx=%u", REC->rb_level, REC->oldctx, REC->newctx
+"total times GMU entered IFPC = %d", REC->ifpc_count
+%d GMU trace packets dropped from sequence number: %d
+%pOF: Pwrlevel index %d is out of range
+%pOF: Unable to read qcom,gpu-freq
+%pOF: Unable to read qcom,level
+%pOF: powerlevel index not found
+%pOF:Unable to read qcom,bus-freq
+%s[%d]: %s fault ctx %u ctx_type %s ts %u and GX is OFF
+----------------------[ GMU error ]----------------------
+----------------------[ RGMU error ]----------------------
+1GXO?#
+1GXOB
+A6XX_GMU_AO_SPARE_CNTL=%x
+CP2GMU_STATUS=%x CONTEXT_SWITCH_CNTL=%x
+CP2GMU_STATUS=%x CONTEXT_SWITCH_CNTL=%x AO_SPARE_CNTL=%x
+Cannot enable GMU clocks
+Couldn't get isense clock on level
+Couldn't map the GMU wrapper registers
+Couldn't set the RGMU clock
