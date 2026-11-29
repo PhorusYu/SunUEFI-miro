@@ -138,3 +138,46 @@ while :; do CUR=$(poll); [ "$CUR" != "$PREV" ] && { echo "--- $(date +%H:%M:%S.%
 ```
 
 拿到时序后再回到 Linux 按同样顺序复现。
+
+## M2 打通：主摄在 I2C 上应答了（2026-11-29 深夜）
+
+按厂商接线并修正电压后，第一次让主摄在工作状态下被识别：
+
+```
+vana = camera_wide_avdd_ldo   2800 mV  (GPIO127)
+vio  = vreg_l10b_1p8          1800 mV
+vdig = vreg_l1i_1p104         1104 mV   ← 关键：不能用 1.2 V
+mclk = 24 MHz（cam_mclk1_default，GPIO90）
+reset = GPIO6，可切电平
+CCI1 master 0（i2c-3）@ 0x54 有应答
+```
+
+### 复位问题的真正原因
+
+此前两次设备自行复位，都发生在把 `vdig` 拉到 **1.2 V** 时。厂商实测值是
+**`pm_v8i_l1` = 1104000 µV**，把 DT 里的 `vreg_l1i_1p2` 改成 `vreg_l1i_1p104`
+（1.104 V）后，单独使能该轨完全正常，随后 vana / vio / mclk / reset 全开也稳定。
+
+电压差 96 mV 就够触发 PMIC 保护——**电源轨电压必须以厂商实测值为准，不能沿用
+MTP 的模板数值**。
+
+### 冷启动时序（Android，50 ms 粒度采集）
+
+厂商打开相机时所有相关电源在**同一时刻**打开，没有先后约束：
+
+```
++2.0 s  pm_humu_l8 / l10 / l11、pm8010m_l2 / l4 / l6 / l7
+        camera_tele_avdd_ldo、camera_wide_avdd_ldo
+        cam_cc_titan_top_gdsc、cam_cc_ipe_0_gdsc、cam_cc_ofe_gdsc
++2.2 s  cam_cc_tfe_2_gdsc、pm_humu_l2
+```
+
+`pm8010m_l1` 与 `l3` 全程未出现——它们是我们早期用错的两路。
+
+### 待办
+
+`0x54` 应答的器件身份与寄存器模型还没确认：`0x300A/0x300B` 读到 `0xff`，
+`0x0100` 读到 `0x56`（与厂商日志 `sensor_id:0x565` 的高字节吻合）。厂商 DT 里
+`cam-sensor0` 没有 `reg` 属性，I2C 地址由 `camera.ko` 的 sensor_lib 决定，
+因此只能靠探测确定。下一步需要确认寄存器宽度（8/16 位）与芯片 ID 寄存器位置，
+再决定是否自写 OVX8000 驱动。
