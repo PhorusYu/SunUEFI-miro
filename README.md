@@ -15,14 +15,6 @@
 
 </div>
 
-<p align="center">
-  <img alt="SunUEFI 启动菜单" src="docs/assets/gallery/uefi-splash.webp" width="19%">
-  <img alt="系统选择" src="docs/assets/gallery/boot-selection.webp" width="19%">
-  <img alt="GNOME 桌面" src="docs/assets/gallery/minecraft-vulkan.webp" width="19%">
-  <img alt="相机" src="docs/assets/gallery/gnome-camera.webp" width="19%">
-  <img alt="引导助手" src="docs/assets/gallery/android-boot-helper-preview.webp" width="19%">
-</p>
-
 ## 特性
 
 - **双系统共存**：合体 BOOT（`SUNUEFI-SPLITv1`）无损重打包 `boot_a`，保留原厂 Android 内核、`recovery` 与 `vbmeta`；开机在 Android 与 Linux 之间选择，切换不需要电脑。

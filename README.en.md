@@ -15,14 +15,6 @@ Keep Android untouched, keep the stock partitions, and boot a Debian + GNOME des
 
 </div>
 
-<p align="center">
-  <img alt="SunUEFI boot splash" src="docs/assets/gallery/uefi-splash.webp" width="19%">
-  <img alt="Boot selection" src="docs/assets/gallery/boot-selection.webp" width="19%">
-  <img alt="GNOME desktop" src="docs/assets/gallery/minecraft-vulkan.webp" width="19%">
-  <img alt="Camera" src="docs/assets/gallery/gnome-camera.webp" width="19%">
-  <img alt="Android boot helper" src="docs/assets/gallery/android-boot-helper-preview.webp" width="19%">
-</p>
-
 ## Features
 
 - **Dual boot without touching Android.** The combined boot image (`SUNUEFI-SPLITv1`) repacks `boot_a` losslessly, keeping the stock Android kernel, `recovery` and `vbmeta`. Pick Android or Linux at startup; no computer needed to switch.
