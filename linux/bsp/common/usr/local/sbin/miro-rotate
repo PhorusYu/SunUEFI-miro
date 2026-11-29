@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""miro-rotate — 依据加速度计的朝向旋转显示输出。
+
+gnome-shell 在本机没有接管姿态，这个服务自己订阅并应用旋转。要点：
+
+1. iio-sensor-proxy 只在传感器被 claim 之后才更新属性，所以启动时先
+   ClaimAccelerometer()。
+2. 本机 mutter 的 DisplayConfig 是新旧混合的接口：GetCurrentState 返回
+   a(iiduba(ssss)a{sv})（逻辑监视器里列的是 (connector, vendor, product, serial)），
+   而 ApplyMonitorsConfig 要 a(iiduba(ssa{sv}))（(connector, mode_id, props)）。
+   所以要把连接器换算成它当前的 mode id。
+
+transform：0=正常，1=逆时针 90°，2=180°，3=270°。
+"""
+import sys
+
+import gi
+
+gi.require_version('Gio', '2.0')
+from gi.repository import Gio, GLib  # noqa: E402
+
+SENSOR_NAME = 'net.hadess.SensorProxy'
+SENSOR_PATH = '/net/hadess/SensorProxy'
+DISPLAY_NAME = 'org.gnome.Mutter.DisplayConfig'
+DISPLAY_PATH = '/org/gnome/Mutter/DisplayConfig'
+
+ORIENTATION_TRANSFORM = {
+    'normal': 0,
+    'left-up': 1,
+    'bottom-up': 2,
+    'right-up': 3,
+}
+
+STATE_TYPE = '(ua((ssss)a(siiddada{sv})a{sv})a(iiduba(ssss)a{sv})a{sv})'
+APPLY_TYPE = '(uua(iiduba(ssa{sv}))a{sv})'
+
+
+class Rotator:
+    def __init__(self):
+        self.session = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        self.system = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+        self.current = 0
+
+    def claim(self):
+        try:
+            self.system.call_sync(
+                SENSOR_NAME, SENSOR_PATH, SENSOR_NAME, 'ClaimAccelerometer',
+                None, None, Gio.DBusCallFlags.NONE, -1, None)
+            return True
+        except GLib.Error as err:
+            print(f'claim failed: {err.message}', file=sys.stderr, flush=True)
+            return False
+
+    @staticmethod
+    def _current_modes(monitors):
+        """connector -> 当前模式 ID"""
+        modes = {}
+        for spec, mode_list, _props in monitors:
+            connector = spec[0]
+            chosen = None
+            for mode in mode_list:
+                mode_id, _w, _h, _refresh, _scale, _scales, mode_props = mode
+                if mode_props.get('is-current'):
+                    chosen = mode_id
+                    break
+            if chosen is None and mode_list:
+                chosen = mode_list[0][0]
+            modes[connector] = chosen
+        return modes
+
+    def apply_transform(self, transform):
+        state = self.session.call_sync(
+            DISPLAY_NAME, DISPLAY_PATH, DISPLAY_NAME, 'GetCurrentState',
+            None, None, Gio.DBusCallFlags.NONE, -1, None)
+
+        serial, monitors, logical, props = state.unpack()
+        if not logical:
+            return False
+
+        modes = self._current_modes(monitors)
+
+        new_logical = []
+        for x, y, scale, _old_transform, primary, connectors, lm_props in logical:
+            mon_specs = [(connector, modes.get(connector) or 'preferred', {})
+                         for (connector, _vendor, _product, _ser) in connectors]
+            new_logical.append((x, y, scale, transform, primary, mon_specs))
+
+        self.session.call_sync(
+            DISPLAY_NAME, DISPLAY_PATH, DISPLAY_NAME, 'ApplyMonitorsConfig',
+            GLib.Variant(APPLY_TYPE, (serial, 1, new_logical, {})),
+            None, Gio.DBusCallFlags.NONE, -1, None)
+        return True
+
+    def on_orientation(self, _proxy, changed, _invalidated):
+        changed = changed.unpack() if changed is not None else {}
+        if 'AccelerometerOrientation' not in changed:
+            return
+        orientation = changed['AccelerometerOrientation']
+        transform = ORIENTATION_TRANSFORM.get(orientation)
+        if transform is None or transform == self.current:
+            return
+        try:
+            if self.apply_transform(transform):
+                self.current = transform
+                print(f'orientation {orientation} -> transform {transform}', flush=True)
+        except GLib.Error as err:
+            print(f'apply {orientation} failed: {err.message}', file=sys.stderr, flush=True)
+
+    def run(self):
+        proxy = Gio.DBusProxy.new_sync(
+            self.system, Gio.DBusProxyFlags.NONE, None,
+            SENSOR_NAME, SENSOR_PATH, SENSOR_NAME, None)
+
+        has_accel = proxy.get_cached_property('HasAccelerometer')
+        if not has_accel or not has_accel.unpack():
+            print('no accelerometer', file=sys.stderr)
+            return 1
+
+        if not self.claim():
+            return 1
+
+        current = proxy.get_cached_property('AccelerometerOrientation')
+        self.current = ORIENTATION_TRANSFORM.get(current.unpack() if current else None, 0)
+        print(f'claimed; start orientation {current.unpack() if current else "?"} '
+              f'(transform {self.current})', flush=True)
+
+        proxy.connect('g-properties-changed', self.on_orientation)
+        GLib.MainLoop().run()
+        return 0
+
+
+if __name__ == '__main__':
+    sys.exit(Rotator().run())

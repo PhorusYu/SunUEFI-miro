@@ -221,3 +221,42 @@ gdbus ... HasAccelerometer             →  (true,)
 | 3 | `No accelerometer` | udev 缺 `ssc-accel` 标记 | `81-iio-sensor-proxy-ssc.rules` |
 | 4 | 姿态判成 `bottom-up` | 面板 Y 轴与常规相反 | 矩阵 `-1,0,0; 0,-1,0; 0,0,1` |
 | 5 | mutter 不订阅姿态 | polkit 在会话未 active 时拒绝 claim；且 iio 晚于登录就绪 | polkit 放行 + 开机自启 |
+
+## 自动旋转的实现方式
+
+polkit 与开机时序都修好之后，`monitor-sensor` 能看到 correct 的姿态变化，但屏幕
+依然不转，且新会话里没有任何 claim 日志——gnome-shell 在本机就是不消费这个传感器。
+
+于是改用一个自己的守护进程 `miro-rotate`（`linux/bsp/common/usr/local/sbin/`，
+用户级 `graphical-session.target` 服务）做同一件事：
+
+1. 启动时先 `ClaimAccelerometer()`。**这一步必不可少**：`iio-sensor-proxy` 只在
+   传感器被 claim 之后才更新属性，否则 `AccelerometerOrientation` 会一直停在旧值。
+2. 监听 `AccelerometerOrientation` 的变化，映射到 mutter 的 transform
+   （normal=0、left-up=1、bottom-up=2、right-up=3）。
+3. 通过 `org.gnome.Mutter.DisplayConfig.ApplyMonitorsConfig` 应用。
+
+### 两个接口坑
+
+本机 mutter 的 DisplayConfig 是新旧混合的：
+
+```
+GetCurrentState        → a(iiduba(ssss)a{sv})   逻辑监视器里是 (connector, vendor, product, serial)
+ApplyMonitorsConfig    → a(iiduba(sssa{sv}))    要 (connector, mode_id, props)，且是 6 元组
+```
+
+所以要先把连接器换算成它当前的 mode id（从 monitors 列表里找 `is-current` 的那一项），
+并且构造时**不要**带逻辑监视器末尾的 `a{sv}`（`GetCurrentState` 有，`Apply` 没有）。
+缺这一步会报 `Tuple mismatches value's number of elements (iiduba(sss{sv}))`。
+
+### 验证
+
+```
+miro-rotate 日志:
+  claimed; start orientation normal (transform 0)
+  orientation left-up -> transform 1
+GetCurrentState → transform: [1]
+```
+
+`ApplyMonitorsConfig` 本身在这台机器上是可用的（手动强制 90° 立即生效），
+所以旋转能力从来不是驱动的问题。

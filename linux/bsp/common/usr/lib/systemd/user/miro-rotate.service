@@ -1,0 +1,24 @@
+# 依据加速度计朝向旋转显示。
+#
+# gnome-shell 在本机没有接管姿态：它在会话启动时查询一次 HasAccelerometer，
+# 与 iio-sensor-proxy 的就绪时机对不上，于是整个会话都不订阅。这个服务做同一件事，
+# 并且不依赖 gnome-shell 的内部时序。
+#
+# 两个实现要点：
+# - iio-sensor-proxy 只有在传感器被 claim 之后才更新属性，所以先 ClaimAccelerometer()；
+# - 本机 mutter 的 DisplayConfig 是新旧混合接口：GetCurrentState 返回逻辑监视器
+#   含 (connector, vendor, product, serial)，而 ApplyMonitorsConfig 要 (connector,
+#   mode_id, props)，需要把连接器换算成当前 mode id；且 Apply 的逻辑监视器是 6 元组。
+[Unit]
+Description=Rotate the display from the accelerometer
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/sbin/miro-rotate
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=graphical-session.target
