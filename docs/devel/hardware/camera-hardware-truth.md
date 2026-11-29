@@ -105,3 +105,36 @@ cam_vdig = vreg_l1i_1p2           1.2 V
 
 `pmh0101.dtsi` 里 `&spmi_bus0` 的写法在本树里也不成立（本树用 `&spmi_bus`），
 已一并修正；但这颗 PMIC 在 piano 上不应实例化。
+
+## 按厂商接线重试的结果（2026-11-29 晚）
+
+把主摄按厂商接线接好后，用逐路可控的探测模块分段使能，结果：
+
+| 步骤 | 结果 |
+| --- | --- |
+| 加载时钟控制器 + 探测模块（不使能任何电源） | 正常，报告 vana=2800 vio=1800 vdig=1200 |
+| `vana` = camera_wide_avdd_ldo（GPIO127，2.8 V） | **安全**，屏幕、网络、触摸都正常 |
+| `vio` / `vdig`（pm8550 ldo10 1.8 V、pm8550ve ldo1 1.2 V） | **设备自行复位两次** |
+
+两次复位都没有留下 pstore 记录，`journalctl -b -1` 的最后一行是 SSH 会话错误——
+不是内核 panic，更像 PMIC 侧的保护性复位。
+
+`regulator_summary` 显示这两路都没有消费者、状态 `unknown`，说明开机时它们本来
+就是关的；强行打开触发了复位，因此**不能再靠盲试推进**。
+
+### 下一步：拿时序，不是拿清单
+
+已知的是"哪些轨被打开"，缺的是"按什么顺序、间隔多久、期间还动了哪些 GPIO"。
+在 Android 下用 50 ms 粒度轮询 `/sys/class/regulator/*/state` 并记录状态翻转，
+即可得到完整的上电序列，无需再在 Linux 里逐个试。采集脚本内容：
+
+```sh
+poll() { for r in /sys/class/regulator/regulator.*; do
+    n=$(cat $r/name); case "$n" in camera_*|pm_humu_*|pm8010m_*|pmr_nalojr_*|*gdsc*) ;; *) continue;; esac
+    echo "$n $(cat $r/state)"; done | sort; }
+PREV=$(poll); am start -a android.media.action.STILL_IMAGE_CAMERA
+while :; do CUR=$(poll); [ "$CUR" != "$PREV" ] && { echo "--- $(date +%H:%M:%S.%N)"; \
+    diff <(echo "$PREV") <(echo "$CUR") | grep -E '^[<>]'; PREV="$CUR"; }; sleep 0.05; done
+```
+
+拿到时序后再回到 Linux 按同样顺序复现。
