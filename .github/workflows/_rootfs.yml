@@ -54,11 +54,17 @@ jobs:
         with:
           operation: download
           name: devices
-      - name: Download the manifests from the completed publication
+      - name: Download this run's verified overlay packages
         uses: ./.github/actions/build-input
         with:
           operation: download
-          name: published-overlay-manifests
+          name: overlay-${{ env.SUNUEFI_OVERLAY_TARGET }}
+      - name: Download the Denial overlay packages when the image needs them
+        if: endsWith(env.SUNUEFI_BUILD_TARGET, '-denial')
+        uses: ./.github/actions/build-input
+        with:
+          operation: download
+          name: overlay-${{ env.SUNUEFI_BUILD_TARGET }}
       - name: Check this image's published manifest
         run: |
           jq -e --arg target "$SUNUEFI_OVERLAY_TARGET" \
