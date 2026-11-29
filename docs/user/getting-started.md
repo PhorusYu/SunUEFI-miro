@@ -1,6 +1,11 @@
 # 快速上手
 
-在 Redmi K80 Pro（`miro`）上第一次安装 Linux，按本页五步走完即可，Android 和里面的数据保持原样。
+> [!IMPORTANT]
+> 本项目尚未发布首个版本，也没有在 miro 实机上完整走过"下载 → 助手安装 → 首次开机"这条链路。
+> 本页写的是设计流程，除明确标注"实机验证"的部分外都还需要验证。
+
+
+在 Redmi K80 Pro（`miro`）上第一次安装 Linux，按本页走完即可，Android 和里面的数据保持原样。
 
 ## 开始前
 
@@ -8,24 +13,17 @@
 * Bootloader 已解锁，已安装 SukiSU（或带 WebUI 的 KernelSU），模块管理器能打开助手的 WebUI。
 * 手机上留出足够的空间，并备份重要数据。独立分区会从 Android 的数据分区里划出空间。
 
-## 选一个系统
+## 系统
 
-各系统共用同一个启动镜像（ESP，即 EFI 系统分区），只有系统镜像（root，即根文件系统）不同。
+本项目目前只适配 **Debian sid + GNOME Wayland**（`debian-gnome`），root 分区至少 8 GiB，默认中文环境。
 
-| 系统镜像 | 系统 | root 分区至少 | 适合 |
-| --- | --- | --- | --- |
-| `debian-gnome` | Debian sid + GNOME Wayland | 8 GiB | 默认选择，中文环境，日常使用 |
-| `debian-kde` | Debian sid + KDE Plasma | 8 GiB | 习惯 KDE Plasma 的用户，限制见[已知问题](known-issues.md#桌面与发行版) |
-| `debian-denial` | Debian sid + Denial | 8 GiB | 想用 APT 和 Denial 触控桌面 |
-| `nyarch-gnome` | Arch Linux ARM + GNOME（Nyarch） | 16 GiB | 想用滚动更新的软件包和 Nyarch 主题 |
-| `arch-denial` | Arch Linux ARM + Denial | 16 GiB | 想用 pacman 和 Denial 触控桌面 |
-| `steamos` | Valve SteamOS ARM64（实验版） | 16 GiB | 玩游戏，兼容性因游戏而异 |
+仓库的 CI 里还定义了 KDE、Denial、Nyarch、Arch Denial 和 SteamOS 五个构建目标，但它们没有在 miro 实机上验证过，不随发布提供，也不在本页的安装范围里。
 
-这些容量是镜像本身的大小。助手的 **创建独立分区** 提供 32、64、128、256、512 GiB 五档，选哪一档都能装下上面任一系统。
+助手的 **创建独立分区** 提供 32、64、128、256、512 GiB 五档，任选一档都能装下系统镜像。
 
 ## 安装
 
-按[下载说明](install-from-artifact.md#下载)取同一版本的引导助手模块、启动镜像和所选系统镜像。把解压出来的模块 ZIP 和两个 `.sparse.img` 文件放到手机上，然后：
+按[下载说明](install-from-artifact.md#下载)取同一版本的引导助手模块、启动镜像和系统镜像。把解压出来的模块 ZIP 和两个 `.sparse.img` 文件放到手机上，然后：
 
 1. 在 SukiSU 或 KernelSU 的模块页面安装模块 ZIP，提示出现时按音量＋安装引导，重启。
 2. 在模块卡片上点 **打开 WebUI**，进入引导助手。
@@ -37,58 +35,27 @@
 
 ## 首次启动
 
-首次启动要初始化系统服务和软件包缓存，比以后的启动慢。看到桌面后用用户名 `piano`、密码 `piano123456` 登录，桌面默认自动登录。锁屏解锁和 `sudo` 用同一个密码，可以在系统设置里改，或者运行 `passwd`。
+首次启动要初始化系统服务和软件包缓存，比以后的启动慢。镜像预设账户是 `piano`，密码 `piano123456`（来自 `config/release.json` 的 `login` 段），桌面默认自动登录。锁屏解锁和 `sudo` 用同一个密码，可以在系统设置里改，或者运行 `passwd`。
 
 系统是 Debian sid + GNOME Wayland，内核 7.3.3。默认 `zh_CN.UTF-8`，界面、日期与 Firefox 语言包是中文，ibus 拼音可用。显示是 1440×3200、120 Hz，触控、亮度调节和熄屏唤醒都可用；电源模式有省电、平衡、性能、持续四档。
 
-## 软件源与更新
+相机仍在 bring-up：内核 CAMSS 链路已就绪，但四颗传感器都不在 I2C 上应答，主摄 OVX8000 还没有出图，暂时不能拍照。指纹未适配，不能用指纹解锁。见[已知问题](known-issues.md)。
 
-已经配置 SunUEFI 软件源的镜像，可以直接用包管理器更新。Debian 运行 `sudo apt update && sudo apt upgrade`，Arch 系（Nyarch、Arch Denial 和 SteamOS）运行 `sudo pacman -Syu`。更新内核前可用 `sudo bootctl --print-esp-path` 确认启动分区已挂载；重启失败时可在 systemd-boot 菜单选旧内核。
+## 软件包更新
 
-### 手动添加 APT 软件源
-
-该源面向 Debian **sid ARM64**，不要添加到 Debian stable。下载[归档签名公钥](https://sunuefi-repo.okassets.uk/keys/sunuefi-archive-keyring.gpg)，运行 `gpg --show-keys --fingerprint sunuefi-archive-keyring.gpg`，核对主密钥指纹为 `1B89 034B 2C88 8929 63C0 C1CA D7D5 F9A7 080E 6560`。
+系统使用 Debian 官方 sid 源，直接运行：
 
 ```sh
-sudo install -m 0644 sunuefi-archive-keyring.gpg /usr/share/keyrings/sunuefi-archive-keyring.gpg
-sudoedit /etc/apt/sources.list.d/sunuefi.sources
+sudo apt update && sudo apt upgrade
 ```
 
-在 `sunuefi.sources` 里填入：
+更新内核前可用 `sudo bootctl --print-esp-path` 确认启动分区已挂载；重启失败时可在 systemd-boot 菜单选旧内核。
 
-```text
-Types: deb
-URIs: https://sunuefi-repo.okassets.uk/apt
-Suites: sid
-Components: main
-Architectures: arm64
-Signed-By: /usr/share/keyrings/sunuefi-archive-keyring.gpg
-```
+本项目没有对外发布软件源，不需要额外添加第三方 APT 或 pacman 仓库。
 
-### 手动添加 pacman 软件源
+## 充电记录
 
-下载并核对同一份签名公钥后，将它加入 pacman 的信任库：
-
-```sh
-sudo pacman-key --add sunuefi-archive-keyring.gpg
-sudo pacman-key --lsign-key 1B89034B2C88892963C0C1CAD7D5F9A7080E6560
-sudoedit /etc/pacman.conf
-```
-
-Nyarch 和 Arch Denial 只添加 `[sunuefi]`；SteamOS 添加下面两个仓库，保持顺序。把它们放在发行版原有仓库之前，保留原有仓库和签名设置。
-
-```ini
-[sunuefi-steamos]
-SigLevel = Required TrustedOnly
-Server = https://sunuefi-repo.okassets.uk/pacman/$repo/os/$arch
-
-[sunuefi]
-SigLevel = Required TrustedOnly
-Server = https://sunuefi-repo.okassets.uk/pacman/$repo/os/$arch
-```
-
-保存后运行 `sudo pacman -Syu`。`sunuefi-steamos` 提供按 Valve 依赖构建的包，只用于 SteamOS。
-
+`piano-charge-monitor.service` 默认关闭。需要观察充电时，在终端运行：
 ## 充电记录
 
 `piano-charge-monitor.service` 默认关闭。需要观察充电时，在终端运行：

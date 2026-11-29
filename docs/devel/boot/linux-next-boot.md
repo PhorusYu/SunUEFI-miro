@@ -46,6 +46,5 @@ Android=0、menu=1、Linux=2、Setup=3；设置 Android 以更高 sequence 写 t
 
 polkit action 只绑定固定 helper executable；有限规则仅放行 local+active+sudo/wheel 管理员，其他 active 用户仍要求 auth_admin，inactive/any 拒绝。不保留长期授权。helper 只接受四个固定 target/status 及可选 `--reboot`，不接受外部 device/config/binary/任意命令。原生工具检查选定分区内的 SunUEFI 布局、request CRC 及 generation。helper 不是 setuid，不需要新 daemon。卸载该 rules 文件即可回到全体 active 用户 auth_admin；不会改变 sudoers 或账号密码。
 
-release root builder 为 Debian、Nyarch 和 SteamOS 安装同一套工具、静态原生命令及 Python GI／GTK3、pkexec 依赖，装上即可用，不需要额外配置命令。
 
 源码阶段的必要检查覆盖 generation 不符时拒绝写入、共享 CRC、请求页范围及非法参数；Python、desktop 和 polkit 格式检查通过。部署、重启和 UI 检查范围见上方当前状态。

@@ -11,7 +11,6 @@
 | `uefi/handoff/` | 手写源码 | 前置选择器、BootShim 和冷启动早期内存代码，直接修改 |
 | `uefi/platforms/miroPkg/` | 手写模板 | miro 的平台描述、内存映射、原生模块清单与组件引用，也是产品组装的基线；修改前核对生成工具 |
 | `uefi/platforms/pianoProductPkg/` | 脚本生成 | 产品构建的临时平台，由 `miroPkg` 复制改名得到（目录名沿用 piano），不提交，不要手工修改里面的文件 |
-| `config/` | 手写配置 | 产品策略、LLVM 工具链、发行版与 SteamOS 依赖等配置，直接修改 |
 | `linux/configs/`、`linux/dts/` | 手写配置 | 内核配置片段与设备树 overlay，直接修改 |
 | `linux/bsp/`、`linux/rootfs/`、`linux/desktops/` | 手写配方 | 多发行版支持、根系统装配与桌面环境配置，直接修改 |
 | `android/` | 手写源码 | Android 引导助手模块和重打包工具，直接修改 |

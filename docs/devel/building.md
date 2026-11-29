@@ -7,7 +7,7 @@
 | 目标 | 构建机 | 容器权限 |
 | --- | --- | --- |
 | UEFI 镜像、Android 引导助手模块 | x86_64 或 ARM64 的 Linux，装有 Docker | 普通容器 |
-| 完整系统镜像（Debian GNOME / KDE、Nyarch GNOME、SteamOS） | ARM64 的 Linux，装有 Docker | `--privileged`，用于 chroot 和挂载 |
+| 完整系统镜像（Debian GNOME） | ARM64 的 Linux，装有 Docker | `--privileged`，用于 chroot 和挂载 |
 
 GitHub Actions 使用 `ubuntu-26.04` 运行主机检查，用 `ubuntu-26.04-arm`
 构建固件、内核和发行版镜像。实际编译依赖来自下面的 Debian 构建容器，
@@ -76,7 +76,7 @@ docker run --rm -v "$PWD:/workspace" -w /workspace sunuefi-builder bash -euc '
 
 源码是 `linux/bsp/topology/miro.m4`，默认输出 `build/miro-audio/Xiaomi Redmi K80 Pro-tplg.bin`。可用 `--output /path/to/file.bin` 更改输出位置。命令只构建拓扑；手机使用的固件路径为 `/lib/firmware/qcom/sm8750/Xiaomi Redmi K80 Pro-tplg.bin`，对应 UCM2 配置在 `linux/bsp/common/usr/share/alsa/ucm2/Qualcomm/sm8750/Xiaomi-Redmi-K80-Pro/`。
 
-下面的流程里，Debian GNOME 是 miro 的默认系统；Nyarch、Arch Denial 和 SteamOS 仍是实验目标，能不能日常用取决于各自的已知问题。
+下面的流程只覆盖 Debian GNOME，这是 miro 唯一适配的系统。仓库的 CI 里另有 KDE、Denial、Nyarch、Arch Denial 和 SteamOS 五个构建目标，但都没有在 miro 上验证，不随发布提供。
 
 ## 完整系统
 
@@ -85,11 +85,6 @@ docker run --rm -v "$PWD:/workspace" -w /workspace sunuefi-builder bash -euc '
 | 目标 | 根系统 | 构建目录 |
 | --- | --- | --- |
 | `debian-gnome` | Debian sid + GNOME | `build/distros/release` |
-| `debian-kde` | Debian sid + KDE Plasma | `build/distros/release` |
-| `debian-denial` | Debian sid + Denial | `build/distros/release` |
-| `nyarch-gnome` | Arch Linux ARM + GNOME（Nyarch） | `build/distros/nyarch-gnome-piano` |
-| `arch-denial` | Arch Linux ARM + Denial | `build/distros/arch-denial-piano` |
-| `steamos` | Valve ARM64 SteamOS | `build/distros/steamos-piano` |
 
 [发布配置](../../config/release.json)选择内核版本和[补丁系列](../../patches/linux/README.md)，
 其中包含硬件适配、Gunyah 和 CachyOS BORE 调度补丁。实际使用的提交记录在
@@ -137,7 +132,6 @@ x86 主机用 `./build.sh ffmpeg --sysroot 已完成的sid_ARM64根目录` 构�
 交叉编译使用 GNU 汇编器与链接器，保留 Debian 的符号版本表和调试信息处理。
 产品 CI 使用原生 ARM64 构建机，缓存与源码、补丁匹配的 Debian 运行包。
 
-Debian 的 Mesa、FFmpeg、sensors 在 sid 根目录的隔离副本中构建，不安装宿主容器的库或混用 trixie-backports。`--sysroot` 不修改输入根目录；包版本、源码归档、补丁和二进制哈希记录在各输出目录。Debian、Arch Linux ARM 和 SteamOS 共用 `config/mesa.json` 固定的 Mesa 27 开发源码和显示缓冲修正。Debian 从官方 Snapshot 获取完整打包配方，SHA-256 取自 Debian 签名索引；编译依赖仍从当前 sid 安装。Debian 经 quilt 应用补丁，pacman 包在原生 PKGBUILD 中应用补丁。
 
 已有 sid ARM64 根目录时，可以单独重建这三组包：
 
@@ -149,18 +143,15 @@ sudo ./build.sh ffmpeg --sysroot build/distros/debian-sid/rootfs
 
 ### 共用构建与缓存
 
-Build products 先准备一次 ARM64 构建容器，再并行构建 UEFI 和 Android 模块、内核包、设备配置和相机包。覆盖包随后按 Debian、Arch Linux ARM、SteamOS 分别构建；同一发行版的不同桌面共用硬件覆盖包。发布阶段签名并上传 R2，从公开域名验签和核对索引后，各系统才从对应的软件源安装这一批包。中间产物不增加用户下载项，各阶段的日志仍合并进 `logs.zip`。
+Build products 先准备一次 ARM64 构建容器，再并行构建 UEFI 和 Android 模块、内核包、设备配置和相机包。覆盖包随后按 Debian 构建。发布阶段签名并上传 R2，从公开域名验签和核对索引后，各系统才从对应的软件源安装这一批包。中间产物不增加用户下载项，各阶段的日志仍合并进 `logs.zip`。
 
 Debian 覆盖包在由官方签名 sid 源引导的 ARM64 构建根中编译。各包按原生配方安装构建依赖和运行依赖。完整桌面、文字编辑器和 Chromium 由系统镜像阶段安装；这些应用的依赖不影响覆盖包构建。
 
-KDE 镜像明确安装 `plasma-desktop` 和 `upower`。最小化安装不拉取推荐包，
 仅安装 `task-kde-desktop` 不会带入 Plasma 的桌面外壳，也不会保证电池服务可用。
 镜像检查同时核对已安装的包和桌面外壳的实际文件。
 
-同一分支的产品运行按批排队，只保留最新的排队任务。pacman 同步索引只列出每个包的
 最新版本，所以已经开始的任务要等镜像组装结束，下一批才会替换公开索引。
 构建任一 Arch 镜像时，两套发行版的 SensorProxy 包一起检查和发布。共用的
-`piano-sensors` 需要这两套各自支持 SSC 的包；发布先更新 SteamOS 增量仓，再更新共用仓。
 如果从还会直接复制传感器服务的构建目录续建，安装器会拒绝覆盖无主文件；
 请指定新的构建输出目录。
 同批的各发行版仍并行构建。
@@ -189,25 +180,19 @@ python3 tools/build/shared_products.py verify --kind firmware
 python3 tools/build/shared_products.py verify --kind kernel
 ```
 
-这些命令只由 CI 或维护者的本地共用构建调用，不改变 rootfs 的安装过程。成品缓存只收录已完成的覆盖包档案与清单，不保存半装好的构建根。复用前仍准备新的发行版基底，核对实际构建容器、源码与配方、所用内核接口、已安装包、仓库配置和索引；Nyarch 另核对应用实际构建的 Git 提交。任一输入不匹配就重编，不把滚动仓库锁在旧索引上。
+这些命令只由 CI 或维护者的本地共用构建调用，不改变 rootfs 的安装过程。成品缓存只收录已完成的覆盖包档案与清单，不保存半装好的构建根。复用前仍准备新的发行版基底，核对实际构建容器、源码与配方、所用内核接口、已安装包、仓库配置和索引。任一输入不匹配就重编，不把滚动仓库锁在旧索引上。
 
 覆盖包构建更新了编译缓存时，即使随后有包编译失败，CI 也会保存 ccache。重跑只复用输入匹配的编译结果；未完成的包组不能发布。直接复用完整包组时，不重复上传未变的编译缓存。
 
-Debian 核对已签名的 sid `Packages` 与 `Sources`，子构建器共用已选定的索引；Arch 系用各自 pacman 配置下实际的数据库，安装包时仍按发行版签名策略校验。缓存命中后逐个核对包名、版本、架构和 SHA256。完整 root 镜像不存入构建缓存。首次编译、仓库刷新、根系统安装和镜像导出仍需要时间。
 只改主机检查入口不会使产品缓存失效；UEFI 的变量处理脚本只影响固件缓存。
 
 CI 实际重编覆盖包时，使用该次运行和重试编号增加原生包修订号：Debian 在配方版本后加 `+sunuefi.<运行编号>.<重试编号>`，Arch 使用 `pkgrel` 的数字子修订。属于同一源包的多个二进制包保持同一版本。命中缓存或直接使用 Debian 官方签名的 FastRPC 包时，保留原版本和原文件；本地构建默认仍使用配方版本。
 
-pacman 的发布清单可包含完整的应用和媒体拆包。组镜像时只装桌面默认包、
 它们的依赖，以及系统已安装的对应拆包；例如不会同时安装两种 JACK 实现。
-镜像完成后回读这一批实际装入的版本。Arch Linux ARM 与 SteamOS 的
-相机包共同提交发布。首次换用标准 V4L2 模块时，先从共用索引撤下旧插件并验签回读，
-再切换并验签 SteamOS 索引，最后发布新的共用索引。旧包仍可用于回退。
-SteamOS 为共用源中的媒体运行包提供同名 Valve 构建，只有不依赖运行库的
+镜像完成后回读这一批实际装入的版本。首次换用标准 V4L2 模块时，先从共用索引撤下旧插件并验签回读，
 `libcamera-docs` 共用。
 
 只改 `tools/repo/` 下的软件源发布逻辑时，UEFI 和输入不变的覆盖包可以复用缓存；
-发布前仍用新的检查代码验包。SteamOS 更新 Valve 基础包后，先确认相机包仍使用
 Valve 的包数据库，再开始编译覆盖包。
 
 `./build.sh camera-package` 在构建容器中生成 `piano-camera` 的两种 ARM64 原生包。
@@ -221,7 +206,6 @@ Valve 的包数据库，再开始编译覆盖包。
 
 Debian 只构建 sid，不混用 stable 或 backports。`release-rootfs` 从独立的 sid 构建根编译 sensors、FFmpeg 和桌面包，再将对应的原生包装入镜像。CI 保留编译缓存，但按 sid 配置和构建器区分缓存，并由软件包构建器检查所选源码版本后复用。
 
-Debian KDE 由 KWin 启动 Fcitx。Plasma 自带的设置门户配置优先用 KDE，
 缺少的设置由 `xdg-desktop-portal-gtk` 补齐。GTK 应用可自行选择 Wayland
 输入法或 XWayland 下的 Fcitx 插件，无需全局设置 `GTK_IM_MODULE`。
 
@@ -231,92 +215,12 @@ Debian 镜像用 `update-alternatives` 选择 `wireless-regdb` 包自带的上�
 `sudo update-alternatives --set regulatory.db /lib/firmware/regulatory.db-upstream`，
 重启后内核会重新读取数据库。
 
-### Arch Linux ARM 和 SteamOS
-
-```sh
-./build.sh uefi && ./build.sh module && ./build.sh linux
-./build.sh nyarch-gnome-rootfs               # SteamOS 用 steamos-rootfs
-./build.sh package \
-  --rootfs build/distros/nyarch-gnome-piano/rootfs \
-  --rootfs-manifest build/distros/nyarch-gnome-piano/manifest.json \
-  --initramfs build/distros/nyarch-gnome-piano/initramfs/initramfs.cpio.gz \
-  --root-size-mib 16384
-python3 tools/package_sparse_images.py --bundle artifacts/release --output artifacts/fastboot-sparse
-```
-
-Arch Denial 使用 `./build.sh arch-denial-rootfs`，路径换成 `arch-denial-piano`；
-SteamOS 使用 `./build.sh steamos-rootfs`，路径换成 `steamos-piano`。Nyarch 从
-Arch Linux ARM 基础系统开始，通过签名仓库安装软件包，再构建 Nyarch 应用和
-miro 的原生硬件包，源码和扩展选择在 `config/nyarch.json`。
-
-构建 Nyarch 和 Arch Denial 时，从 `config/nyarch.json` 指定的同一个 Arch Linux ARM
-镜像取索引和软件包，避免从一个镜像拿索引，再去另一个镜像找对应的包。
-安装后的官方镜像列表不变。SteamOS 的构建由 `tools/build_steamos_rootfs.py` 驱动，本仓库不为它另写一页说明。
-
-两种 Denial 产品镜像从 SunUEFI 签名源安装接入 SensorProxy 的合成器。
-Debian 从 [Denial 签名源](https://github.com/denialwm/denial/blob/main/docs/INSTALL.md#repository-trust-paths)
-获取匹配的原版 Flutter Engine，系统依赖仍用 sid。Arch 的 `[sunuefi]`
-在同一份索引里提供合成器、可选插件管理器和字节不变的原版 Engine；
-更新这组包时按同一版核对，避免新版 Engine 先于合成器升级。
-SDDM 加载 Denial 原版 Wayland 会话，默认使用触控布局。miro 的显示控制器
-和 Adreno GPU 是不同的 DRM 设备；用 Denial 自带的 `DENIAL_RENDER_DEVICE`
-指向 GPU 的稳定 udev 路径，内屏输出仍由显示控制器负责。相机和其他硬件继续
-用 miro 的标准驱动和发行版软件包。独立的本地 rootfs 构建仍可使用上游包。
-
-两版默认使用 Thunar、foot 和 Chromium，随发行版安装文件传输、拼音、
-剪贴板、mpv 和 imv。文件关联用标准 XDG 设置，Thunar 通过 GVfs 访问
-U 盘、手机与 SMB。权限确认、网络、蓝牙及音量继续由 Denial 提供；
-文件选择和屏幕共享使用随 Denial 配置的 GTK 与 wlr 门户。
-
-开发时可用 `./build.sh denial --test` 测试
-[SensorProxy 补丁](../../patches/denial/0.6.8/series.json)。
-在 ARM64 构建环境运行 `./build.sh denial --release`，或在 x86-64 上用
-`./build.sh denial --arch-sysroot "$ARCH_ARM64_ROOT"` 交叉编译。
-这些命令从同一签名标签构建，补丁优先使用标准加速度计接口，内屏熄灭
-后释放请求。产品任务只编译一次 ARM64 合成器；缓存键绑定源码、补丁、
-Rust 和实际安装的原生依赖，复用前核对文件摘要和源码记录。
-`--overlay-target` 从同版签名发布取得原包和校验清单，为对应产品生成原生包：
-
-```sh
-./build.sh denial --overlay-target debian-denial \
-  --package-output artifacts/packages/overlays/debian-denial
-./build.sh denial --overlay-target arch-denial \
-  --package-output artifacts/packages/overlays/arch-denial
-```
-
-发布使用现有 APT 和 pacman 索引。只有 Denial 镜像读取对应包清单，
-先通过原生包管理器验签、比对归档摘要，再安装。产品任务重打
-`denial` 和 `denial-plugin-manager`，Arch 的 Engine 不重打。
-
-Droidloom 使用独立的原生包。`./build.sh droidloom-package --help` 列出
-Debian 和 Arch 的构建参数：从固定源码为目标发行版编译宿主程序，从上游
-Android 构建目录或固定摘要的 ARM64 归档取得镜像。`runtime`、`image` 和
-`base` 通过原生依赖保证版本配套，安装时不启动容器，也不改原厂 Android。
-首次配置完成后，从桌面点 Android 应用会按需启动 Droidloom。
-
-已有隔离的 ARM64 pacman 构建根目录时，可单独构建并安装完整 Mesa 包；此操作会修改指定的构建根目录，不要直接使用已交付的产品根目录：
-
-```sh
-sudo ./build.sh mesa build/mesa-nyarch --format pacman --rootfs build/distros/nyarch-builder/rootfs --jobs 8
-sudo ./build.sh mesa build/mesa-steamos --format pacman --rootfs build/distros/steamos-builder/rootfs --steamos --jobs 8
-```
-
-中断后使用相同参数加 `--resume`，保留已配置的源码和对象。SteamOS 构建保留 `deckard-mesa-linux-aarch64` 包名；Nyarch 和 Arch Denial 保留 Arch Linux ARM 的原生拆分包。
-
-两种产品构建都会检查 Mesa 源码、完整驱动选项和 ARM64 包。CI 分别缓存原生包；复用前核对来源、配方与包摘要，安装后重新检查 ELF 和目标系统的依赖，避免把不匹配的滚动发行版缓存带入镜像。
-
-各产品由 APT 或 pacman 安装显示校准和触屏固件包，组装时核对包归属、
-文件大小和 SHA256。`piano-firmware-touch` 随共用设备包发布到 APT 和 `sunuefi`，
-SteamOS 也从共用仓安装。显示包随 CI 共用设备产物提供，不上传软件源。其余设备
-固件仍按 `vendor/firmware/` 下的组件清单校验后安装。
-
 ### 单独构建的板级文件与软件包
 
 CPU 型号由 `linux/dts/piano-cpu-model.dtso` 给八个 CPU 节点加标准 `model` 属性，内核补丁把它输出为 `/proc/cpuinfo` 的 `model name`，让 GNOME 显示 Snapdragon 8 Elite。MIDR、核心拓扑、时钟和板型号保持原值。
 
 `./build.sh gsd --sysroot 已完成的基础根目录` 在独立副本里编译带 miro 自动亮度策略的 gnome-settings-daemon，使用原厂 lux 阈值和延迟，不修改传感器读数，由 APT 安装。默认的 `release-rootfs` 会自动完成这一步，策略只匹配 `xiaomi,piano` 板级标识。
 
-`./build.sh mutter` 从签名 sid 索引选择 Mutter 源码，与 Nyarch 共用空 Gamma 曲线恢复和已取消触摸 grab 两项修复；无 EDID 的标准 sRGB fallback 已由发行版提供，不再重复打补丁。标准颜色服务和用户配置保持不变。来源与补丁见 [Mutter 适配说明](../../linux/desktops/gnome/patches/mutter/README.md)。
 单独构建时使用了其他输出目录，可通过 `release-rootfs --mutter-dir 输出目录/runtime` 选择；组装前会检查源码、补丁和软件包摘要。
 
 ## 软件包与更新标准化
@@ -328,21 +232,15 @@ CPU 型号由 `linux/dts/piano-cpu-model.dtso` 给八个 CPU 节点加标准 `mo
 
 | 内容 | 现有安装方式 | 标准化方向 |
 | --- | --- | --- |
-| Linux 内核与模块 | Debian 的 `bindeb-pkg` 和 Arch 的 `pacman-pkg` 原生包 | 随包安装并维护匹配的模块，由元包选择最新版本 |
 | 设备树 | 组合板级 DTB、overlay 和绑定转换，按内核版本打包 | 生成启动文件时选取同版文件，逐步收敛到内核源码中的板级设备树 |
 | Linux 设备固件 | 显示校准和触屏通过[原生包](../../linux/bsp/README.md#设备固件包)安装，其他固件仍由组装脚本安装 | 发行版提供通用固件，设备包补齐板级固件 |
 | ALSA UCM、udev 及音频拓扑 | 成品安装 `piano-device-config` 和 `piano-audio-topology` | 开源拓扑随独立包更新，剩余硬件运行文件继续按组件打包 |
-| Mesa、FFmpeg | 已有 Debian 和 pacman 原生包 | 保留目标发行版完整配方、功能和 ABI，按软件源正常更新 |
-| 传感器 | Debian 提供六个原生包；Nyarch 与 SteamOS 共用 `piano-sensors`，FastRPC、libssc 和 SensorProxy 按各自的库接口打包 | 继续通过标准 SensorProxy 接口提供照度和姿态 |
-| PipeWire | Debian、Arch Linux ARM 和 SteamOS 分别重建原生同版包组 | 保留发行版的依赖关系，升级到包含修复的上游版本后删除回移 |
 | 相机 | 两种包管理器安装 `piano-camera`；`v4l2loopback` 随匹配内核安装 | 主摄仍在 bring-up，出图后由标准 libcamera 路径接管并移除过渡服务 |
-| GNOME／KDE／SteamOS 组件 | Mutter、GDM、GSD、libwacom、Gamescope 等已有原生包，默认设置和会话文件仍有 overlay | 通用修复维护一份补丁，设备配置与产品默认值分开，不覆盖用户设置 |
 
 Linux 设备固件包括 ADSP、CDSP、ath12k、蓝牙、GPU、
 VPU、内屏和触屏文件，来源由 `config/release.json` 和组件清单记录。
 原厂固件的许可与再分发条件需逐项核对，不能由本项目源码许可覆盖。
-通用 Adreno 固件由 Debian 的 `firmware-qcom-soc` 和 Arch Linux ARM、Valve
-SteamOS 的 `linux-firmware-qcom` 提供。原厂 AQE、SQE 与这些公开版本不是同一份
+通用 Adreno 固件由 Debian 的 `firmware-qcom-soc` 提供。原厂 AQE、SQE 与这些公开版本不是同一份
 文件，不宜只按文件名替换；板级 ZAP 也不同于 Qualcomm 参考板的签名版本。
 SunUEFI 固件和 Android 引导助手使用另一条更新链；安装 Linux 内核或硬件包
 不应顺带覆盖 Android BOOT。
@@ -351,11 +249,9 @@ SunUEFI 固件和 Android 引导助手使用另一条更新链；安装 Linux �
 
 Debian 优先复用选定内核的 `make bindeb-pkg`，提供按 ABI 版本命名的
 `linux-image-<release>`、`linux-headers-<release>`，再由元包依赖最新版本。
-Arch 系使用内核源码自带的 `pacman-pkg`、`PKGBUILD`／`makepkg`，
 提供按 release 命名的内核和 headers 包，`linux-piano` 与
 `linux-piano-headers` 元包选择最新版，让旧内核及模块可以并存；不得将
 设备内核声明为可满足发行版原版 `linux` 的二进制模块依赖。
-共用源码、补丁、配置和版本定义，不把 `.deb` 当作 pacman 包安装。
 
 内核 release 必须区分会影响模块兼容性的修改，避免不同驱动占用同一个
 `/usr/lib/modules/<release>/`。模块与内核的构建配置、导出符号必须匹配，
@@ -366,7 +262,6 @@ Arch 系使用内核源码自带的 `pacman-pkg`、`PKGBUILD`／`makepkg`，
 
 ```sh
 ./build.sh linux-package --format debian --output artifacts/packages/kernel/debian
-./build.sh linux-package --format pacman --output artifacts/packages/kernel/pacman
 ```
 
 CI 在 ARM64 构建器打包。交叉构建需要 ARM64 GNU 工具链及 libc；
@@ -378,7 +273,6 @@ headers 包校验 `Module.symvers`、生成头文件和构建工具架构；只�
 模块目录不变。发布新的内核二进制或 headers 时，把 `abi_epoch` 更新为
 比上一版大的 Unix 时间，并将 `package_epoch` 推进到不早于它的值。
 `linux-piano-dtb-<release>` 随同发布完整板级 DTB；`piano-boot-config`
-连接 Debian 内核钩子或 pacman 事务钩子、发行版 initramfs 工具和 `kernel-install`。
 只更新板级 DTB、元包或引导配置时，只推进 `package_epoch`。软件包版本按
 `abi_epoch`、`package_epoch` 的顺序比较，不改变现有内核 ABI；升级已安装
 内核的设备树时，包管理器也会刷新启动文件。
@@ -395,7 +289,6 @@ DTB 与内核一同构建和按版本安装，避免旧内核使用被覆盖的�
 正常升级应由以下流程完成，而不是重新刷写整个 ESP：
 
 ```text
-APT／pacman 安装内核、模块、匹配 DTB 和必要固件
   → 处理外部模块及 depmod
   → 发行版 initramfs 工具生成对应版本的 initramfs
   → kernel-install 按所选布局安装内核、initramfs 和 DTB
@@ -410,21 +303,17 @@ initramfs 钩子会带上已安装的 ADSP、CDSP 固件头和分段，升级引
 initramfs 重建。手机已确认两颗 DSP 在冷启动时自动运行，Type-C 和 USB 网络随之上线，
 保留的旧启动项不受这次重建影响。
 
-Arch 由 pacman 事务调用 `kernel-install`，复用官方 `50-mkinitcpio.install`，
 并按 [ArchWiki 的 kernel-install 配置](https://wiki.archlinux.org/title/Kernel-install)
 屏蔽 preset 模式的两条 mkinitcpio 事务钩子，避免重复生成。
 固件、initramfs 工具及相关启动组件更新时，事务钩子重建所有已安装内核的启动文件。
-SteamOS 的 Frame 存储分组、恢复、ADB 和固件钩子不适用这台手机；
 miro 的 mkinitcpio 配置只跳过这些钩子，保留系统及用户配置的其他钩子。
 
 systemd-boot 本身由发行版提供。成品启用 systemd 的 `systemd-boot-update.service`，
 用软件包里的 EFI 文件更新启动分区上的副本，不需要写固件变量。`piano-boot-config`
 让该服务等已安排的启动分区挂载完成；未配置启动分区挂载时，不额外启动挂载任务。
-SteamOS 用这个服务在下次开机同步 EFI 文件。Debian 的 `systemd-boot` 包还会在
 APT 配置软件包时执行更新，可能补录固件启动项；目标 ESP 没有 systemd-boot 时，
 Debian 包脚本可执行首次安装并接管默认 EFI 文件。
 
-Nyarch、Arch Denial 和 SteamOS 把 ESP 直接挂在 `/boot`，内核、initramfs 和启动菜单在同一个分区。
 Debian 把 ESP 挂在 `/boot/efi`，APT 管理的内核文件仍留在根文件系统的 `/boot`。
 自己安装发行版时，也可以选择 `/efi` 等标准位置。用 `bootctl --print-esp-path`
 查看 ESP，用 `bootctl --print-boot-path` 查看 `kernel-install` 写启动文件的位置。
@@ -467,8 +356,6 @@ Arch 默认不生成可选的 `fallback` initramfs；它包含同一内核的更
 
 ### 软件源与文件归属
 
-建立签名 APT 和 pacman 软件源，Nyarch 与 SteamOS 按各自库 ABI 构建和发布，
-用正常依赖及版本更新替代 SteamOS 对适配包的长期 `IgnorePkg`。
 包内程序不放进留给管理员的 `/usr/local`；默认配置、服务和状态目录使用
 发行版约定，升级保留密码、机器身份、配对、游戏和用户修改。
 普通用户空间组件只依赖实际使用的接口与库版本，不因内核重新构建就全部重编。
@@ -477,15 +364,10 @@ Arch 默认不生成可选的 `fallback` initramfs；它包含同一内核的更
 不等于标准 CAMSS／libcamera 已经打通。
 源码和配方随包可取得，通用补丁被上游收录后删除本地副本。
 
-R2 软件源顶层为 `apt/`、`pacman/`、`keys/`，公开入口是
 `https://sunuefi-repo.okassets.uk`。APT 使用 `apt/dists/sid` 和
-`apt/pool/main`。pacman 遵循 `$repo/os/$arch`：
-`sunuefi` 提供共用的内核、DTB、设备配置和 Arch Linux ARM 重建包。
-Nyarch 只启用 `sunuefi`；SteamOS 把 `sunuefi-steamos` 放在 `sunuefi` 前，
 只有为 Valve 用户空间重建的包放入增量仓。同名包优先使用排在前面的仓库，
 没有覆盖的包从 `sunuefi` 取得。
 
-`./build.sh repo --repo apt|sunuefi|sunuefi-steamos
 --key <指纹> --output <新目录> <包文件...>` 生成签名索引，
 加 `--publish` 后使用 `R2_ENDPOINT`、`R2_BUCKET`、`R2_ACCESS_KEY_ID` 和
 `R2_SECRET_ACCESS_KEY` 上传。上传先完成不可变包文件和签名，再更新索引，
@@ -493,15 +375,12 @@ Nyarch 只启用 `sunuefi`；SteamOS 把 `sunuefi-steamos` 放在 `sunuefi` 前�
 APT 先上传 SHA512 和 SHA256 的 `by-hash` 索引，再更新 `InRelease`。
 发布后从公开域名核对两种地址，避免 APT 退回可能仍被缓存的 `Packages.gz`。
 下次发布从这份签名索引继续。
-产品构建先核对 pacman 新索引选中的包名、版本和 SHA-256，再上传索引。
 如果索引已选中更新的版本，发布会停止；用高于已发布版本的包重新构建。
-Arch 的 `libpipewire` 和 SteamOS 的 `pipewire` 负责替换各自的旧
 `pipewire-v4l2-source`。旧插件从相应仓库的当前索引移除；
 旧归档和已签名的索引仍可用于回退。
 同一上游内核版本的新 ABI 必须推进 `abi_epoch`，避免摘要的字母顺序决定升级方向。
 共享内核包完成后，CI 先与公网签名索引比对，再构建各发行版的软件包；
 公网暂时无法验签时，发布步骤仍从 R2 核对实际索引。
-pacman 数据库和分离签名是不同对象，发布期间可能短暂验签失败，应重试，
 不能关闭签名检查。上传中断时，发布工具仍可从上一份完整索引继续。
 
 依据：[Debian 内核包与钩子](https://kernel-team.pages.debian.net/kernel-handbook/ch-update-hooks.html)、

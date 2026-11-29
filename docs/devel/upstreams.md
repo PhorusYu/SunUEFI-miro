@@ -16,7 +16,6 @@ SunUEFI 不是从零重写所有东西。上游源码固定在 `upstream/` 的�
 | [piano-firmware](https://github.com/blu-sharky/piano-firmware) | Wi-Fi、蓝牙、DSP、触控等设备固件和功放预设 | 设备固件改为由官方 OTA 导入 `vendor/firmware`；它不是整套 HyperOS，也不含原厂相机算法 |
 | [Mesa](https://mesa3d.org/) | Adreno 图形用户空间 | 共用官方 Mesa 27 开发源码与显示缓冲修正，按发行版原生打包 |
 | [piano-sensors](https://github.com/blu-sharky/piano-sensors) | 高通传感器（SSC）通信与桌面桥接 | 数据类型、读取接口、标准 SensorProxy 与自动亮度策略 |
-| [SteamOS-ARM-Port](https://github.com/hashtagbasit/SteamOS-ARM-Port) | Valve ARM64 根系统提取方法和移动设备移植参考 | 复用固定版本提取器，接入 SunUEFI 的 ESP/root、内核及 BSP；不采用其设备启动器和分区方案 |
 | [MiCode](https://github.com/MiCode) 与本机 HyperOS | 原厂设备树、驱动、配置的参照 | 对照真实命令、时序和参数，按标准接口移植 |
 | [dtc](https://github.com/dgibson/dtc) | 设备树编译器与 libfdt | 固件工作区用它写 DTB 属性、校验组合后的设备树 |
 | [audioreach-topology](https://github.com/linux-msm/audioreach-topology) | 高通 DSP 音频拓扑（AudioReach） | 生成 miro 的 ALSA 拓扑与 UCM2 数据，构建命令见[构建手册](building.md#miro-音频拓扑) |
@@ -26,6 +25,5 @@ Mesa 使用 [`config/mesa.json`](../../config/mesa.json) 固定的官方 27 开�
 
 固定的官方提交尚未包含显示缓冲高度修正，各根系统目标共用同一份补丁。
 
-Debian 软件通过 APT 安装，Nyarch 和 SteamOS 使用原生 pacman 包。Nyarch 从 Arch Linux ARM 和应用源码构建，不依赖旧版 ISO。SteamOS 是实验目标。Ubuntu、Deepin 等配置暂未纳入默认构建。
 
 各固定提交和许可证见 [THIRD_PARTY.md](../../THIRD_PARTY.md)、`.gitmodules` 和 `sources.lock.json`。

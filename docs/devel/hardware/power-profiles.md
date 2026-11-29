@@ -1,14 +1,11 @@
 # 电源模式（省电 / 平衡 / 性能 / 持续）
 
-Debian GNOME、Debian KDE、Nyarch 和 SteamOS 共用 `piano-power-profiles`。
-GNOME 和 KDE 通过标准 PowerProfiles D-Bus 接口选档；SteamOS 的游戏模式
 通过 Manager 接入同一个接口。`tuned-ppd` 将档位映射到 TuneD 配置，再由
 TuneD 的 `sysfs` 插件设置 CPU、GPU 上限。
 
 miro 的档位是四档：省电、平衡、性能、持续。PowerProfiles 接口只标准化
 `power-saver`／`balanced`／`performance` 三档，`miro-ppd.conf` 另外注册了
 `sustained`（持续）；桌面只要按 `Profiles` 属性枚举而不是硬编码名字，
-就能把第四档一起列出来，KDE 与 SteamOS 的 Manager 属于这一类，
 硬编码三档的界面只会显示前三档。
 
 ## 为什么不用 power-profiles-daemon
@@ -98,16 +95,11 @@ BindReadOnlyPaths=/etc/tuned/miro-ppd.conf:/etc/tuned/ppd.conf
 ## 安装与打包
 
 镜像预装配置包并启用 `tuned-ppd.service`。配置包发布在 SunUEFI 的
-APT 软件源和 `sunuefi` pacman 软件源；Debian sid 与 Arch Linux ARM
-提供 TuneD。Valve 的 ARM64 软件源没有 TuneD，SteamOS 使用
-`sunuefi-steamos` 中按 Valve 的依赖版本构建的包。
 
 配置源码位于 [`linux/bsp/power-profiles`](../../../linux/bsp/power-profiles)。
 用 `./build.sh bsp package --power-profiles --target debian --format deb --output DIRECTORY`
-构建 Debian 包；Arch 构建把目标和格式分别换成 `arch` 和 `pacman`。
 
 从旧镜像安装配置包时，已有手工放入的 TuneD 文件应先核对。APT 可接管
-内容一致的默认文件；pacman 遇到冲突时，先备份并移走报错的文件，再安装。
 装完后将自定义配置放进 TuneD 的 `/etc/tuned/profiles` 或自己的 systemd
 覆盖文件，不要覆盖 `/usr/lib` 下的包文件。
 
@@ -127,7 +119,6 @@ APT 软件源和 `sunuefi` pacman 软件源；Debian sid 与 Arch Linux ARM
 
 ## 档位切换与判读
 
-通过 KDE 的 PowerDevil 或 PowerProfiles 接口逐档切换后，读回的值应当与上表一致，
 对应的期望组合是：
 
 ```text
@@ -143,7 +134,6 @@ sustained   -> tuned=miro-sustained   p0=3072000 p6=3513600 boost=1 gpu=11000000
 
 核查时按顺序看三处：`tuned-adm active` 的 profile 名、两个 policy 的
 `scaling_max_freq`、GPU 的 `max_freq`；三者与上表同时成立才算这一档生效。
-SteamOS 的游戏会话在重启 `tuned-ppd` 后不需要重启游戏即可继续切档。
 
 档位检查只确认 CPU/GPU 上限生效，不能用来推算待机续航。熄屏但仍在运行、
 以及进入整机挂起的功耗要分别测量，见[桌面电源管理与睡眠](sleep.md)。

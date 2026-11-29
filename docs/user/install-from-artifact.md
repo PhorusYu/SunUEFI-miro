@@ -1,5 +1,10 @@
 # 安装指南
 
+> [!IMPORTANT]
+> 本项目尚未发布首个版本，也没有在 miro 实机上完整走过"下载 → 助手安装 → 首次开机"这条链路。
+> 本页写的是设计流程，除明确标注"实机验证"的部分外都还需要验证。
+
+
 
 在手机上用 SunUEFI 引导助手安装 Linux：创建独立分区，写入启动镜像和系统镜像，再选择从 Linux 启动。不需要电脑，也不用填写序列号。第一次安装的简要路线见[快速上手](getting-started.md)。
 
@@ -17,7 +22,7 @@
 | `SunUEFI-ESP.zip` | `esp.sparse.img` | 启动镜像（ESP，即 EFI 系统分区） |
 | `SunUEFI-Root-发行版.zip` | `root-发行版.sparse.img` | 系统镜像（root，即根文件系统） |
 
-系统镜像可从[发行版列表](getting-started.md#选一个系统)中选择。启动镜像和引导助手供所有系统使用。若开发构建只列出固件或软件包，换一轮包含所选系统镜像的构建。`SunUEFI-UEFI-Fastboot.zip` 只用于[临时启动](temporary-boot.md)，安装时不需要。
+系统镜像可从[发行版列表](getting-started.md#系统)中选择。启动镜像和引导助手供所有系统使用。若开发构建只列出固件或软件包，换一轮包含所选系统镜像的构建。`SunUEFI-UEFI-Fastboot.zip` 只用于[临时启动](temporary-boot.md)，安装时不需要。
 
 把模块 ZIP 和两个镜像文件保存在手机上。模块 ZIP 不要解压，镜像文件放在任意位置，之后在助手里用文件选择器选取。稀疏镜像由助手自己处理，不需要在电脑上转换。
 
@@ -56,15 +61,7 @@
 
 日常更新用系统自带的包管理器。带 SunUEFI 签名软件源的镜像会一同更新项目提供的内核、设备树和其他已打包的设备组件，不需要重新刷系统镜像。
 
-* Debian：运行 `sudo apt update && sudo apt upgrade`。
-* Nyarch、Arch Denial 和 SteamOS：运行 `sudo pacman -Syu`。SteamOS 也可以在 Steam 或 Discover 中更新。
-
-Arch 镜像自带 `piano-sensors`（包名沿用项目早期的命名），随系统更新，提供传感器数据与自动旋转。如果手动安装 `piano-sensors` 时 pacman 报告文件已存在，用
-`pacman -Qo <报错路径>` 检查归属。只把无主的旧服务或配置移到备份目录，
-保留其他软件包拥有的文件、修改过的设置和 `/var/lib/piano-sensors` 中的数据，
-再运行 `sudo pacman -Syu piano-sensors`。重启后用 `monitor-sensor` 查看传感器。
-
-更新内核前，运行 `sudo bootctl --print-esp-path` 确认启动分区已挂载。使用 pacman 的新镜像挂在 `/boot`，Debian 挂在 `/boot/efi`。重启后如果新版内核不能启动，在 systemd-boot 的三秒菜单里选择之前的内核。重新刷系统镜像用于重装或更换发行版，会覆盖已有 Linux 文件；操作前先备份。
+* Debian：运行 `sudo apt update && sudo apt upgrade`。升级只替换包管理器接管的文件，用户自己的设置和 `/var/lib/` 下的运行时数据保留。
 
 HyperOS 更新后，在引导助手的 **维护** 页点 **重新安装引导**，恢复合体 BOOT。
 

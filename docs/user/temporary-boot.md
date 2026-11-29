@@ -1,5 +1,10 @@
 # 临时启动
 
+> [!IMPORTANT]
+> 本项目尚未发布首个版本，也没有在 miro 实机上完整走过"下载 → 助手安装 → 首次开机"这条链路。
+> 本页写的是设计流程，除明确标注"实机验证"的部分外都还需要验证。
+
+
 用 `fastboot boot` 把 UEFI 载入内存试运行，不刷写 BOOT。下次开机仍走原有的启动方式。日常安装请用[引导助手](install-from-artifact.md)。
 
 临时加载不会安装 Linux。要启动已经装好的 Linux，手机里需要有 `sunuefi_esp` 和 `sunuefi_root`。临时的是 UEFI 本身：固件设置和进入 Linux 后保存的文件仍可写入磁盘。

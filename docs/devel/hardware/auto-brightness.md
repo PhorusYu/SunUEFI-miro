@@ -56,10 +56,8 @@ DBV 通路（0–4095，实测线性），不是同一个芯片接口，所以�
 
 ## 桌面与构建接入
 
-Debian sid 和 Nyarch 共用 GSD 51 的补丁系列（覆盖 51.0／51.1 的签名源码版本），
 保留 Shell 的用户亮度偏移，由 GSD 输出相对自动亮度目标；同一系列还含
 键盘背光热插拔刷新和[启动时锁屏状态同步](power-button.md#默认设置)。
-Debian 包在所选源码版本后追加 `+sunuefi1`；Nyarch 保留目标 pacman 仓库的
 上游版本，pkgrel 后追加 `.1`。
 
 `./build.sh gsd` 从目标 sid 的签名 APT 索引选择并校验源码，在隔离的 ARM64

@@ -56,8 +56,6 @@ Redmi K80 Pro 没有触控笔、红外发射器和 RGB 灯，也没有侧边指�
 
 ## 桌面与发行版
 
-* Debian GNOME 是逐项验证过的组合；`debian-kde`、`debian-denial`、`nyarch-gnome`、`arch-denial` 和 `steamos` 由 CI 构建，没有像 GNOME 那样在实机上逐项验证。
-* SteamOS 是实验版，游戏兼容性因游戏而异。
 * 常见 Windows 游戏需要特定参数时，属于游戏和运行库自身的机制，与固件或系统无关。
 
 ## 其他

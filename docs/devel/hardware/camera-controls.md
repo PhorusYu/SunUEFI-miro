@@ -65,8 +65,7 @@ libcamera 侧同样如此。libcamera v0.8.0 没有 TFE pipeline 和 IPA；上�
 [CAMSS pipeline v3 提案](https://lists.libcamera.org/pipermail/libcamera-devel/2026-November/063337.html)
 增加不同相机的 CSID／VFE 分配，但硬件 ISP 部分针对 QRB2210 OPE，不是 SM8750 TFE980。
 [OPE 实现](https://lists.libcamera.org/pipermail/libcamera-devel/2026-November/063344.html)
-仍用 `SwStatsCpu` 读取原始图像并复用 softISP IPA。仓库里 `build.sh libcamera` 的
-Debian、Arch、SteamOS 构建流程可以重放，产物只有在传感器出图之后才有意义。
+仍用 `SwStatsCpu` 读取原始图像并复用 softISP IPA。仓库里 `build.sh libcamera` 的补丁系列只改打包与依赖，不引入 TFE 3A 支持。
 
 libcamera 的[传感器要求](https://github.com/libcamera-org/libcamera/blob/v0.8.0/Documentation/sensor_driver_requirements.rst)
 要求 RAW sensor 提供 HBLANK、VBLANK、PIXEL_RATE，并把曝光表示为图像行。自写 miro 的
