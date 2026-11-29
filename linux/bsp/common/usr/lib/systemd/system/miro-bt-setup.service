@@ -7,7 +7,7 @@ ConditionPathExists=/sys/bus/serial/drivers/hci_uart_qca/serial0-0
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/bin/sh -c 'echo 3200000 > /sys/module/hci_uart/parameters/piano_peri_baud 2>/dev/null || true; echo 64 > /sys/module/hci_uart/parameters/piano_peri 2>/dev/null || true; if ! hciconfig hci0 2>/dev/null | grep -q "UP RUNNING"; then echo -n serial0-0 > /sys/bus/serial/drivers/hci_uart_qca/unbind 2>/dev/null || true; sleep 1; echo -n serial0-0 > /sys/bus/serial/drivers/hci_uart_qca/bind; for i in $(seq 1 30); do [ -e /sys/class/bluetooth/hci0 ] && break; sleep 1; done; sleep 2; if hciconfig hci0 2>/dev/null | grep -q RAW; then timeout 5 btmgmt --index 0 public-addr 78:55:00:01:5A:AD </dev/null || true; sleep 1; fi; timeout 5 btmgmt --index 0 power on </dev/null || true; fi; rfkill unblock bluetooth 2>/dev/null || true'
+ExecStart=/bin/sh -c 'echo 3200000 > /sys/module/hci_uart/parameters/piano_peri_baud 2>/dev/null || true; echo 64 > /sys/module/hci_uart/parameters/piano_peri 2>/dev/null || true; if ! hciconfig hci0 2>/dev/null | grep -q "UP RUNNING"; then echo -n serial0-0 > /sys/bus/serial/drivers/hci_uart_qca/unbind 2>/dev/null || true; sleep 1; echo -n serial0-0 > /sys/bus/serial/drivers/hci_uart_qca/bind; for i in $(seq 1 30); do [ -e /sys/class/bluetooth/hci0 ] && break; sleep 1; done; sleep 2; timeout 5 btmgmt --index 0 power on </dev/null || true; fi; rfkill unblock bluetooth 2>/dev/null || true'
 
 [Install]
 WantedBy=multi-user.target

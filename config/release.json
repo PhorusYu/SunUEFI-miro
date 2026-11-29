@@ -63,7 +63,6 @@
       "linux/dts/piano-ufs-mcq.dtso",
       "linux/dts/piano-dsp-resources.dtso",
       "linux/dts/piano-cdsp-fastrpc.dtso",
-      "linux/dts/piano-fingerprint.dtso",
       "linux/dts/piano-board-identity.dtso",
       "linux/dts/piano-regdma-resource.dtso",
       "linux/dts/piano-audio-dmic-clock.dtso",
@@ -73,9 +72,7 @@
       "linux/dts/piano-camera-privacy-led.dtso",
       "linux/dts/piano-camera-csi2-phys.dtso",
       "linux/dts/piano-touch-panel.dtso",
-      "linux/dts/piano-pen-charger.dtso",
       "linux/dts/piano-bluetooth-nvm.dtso",
-      "linux/dts/piano-ir-spi-controller.dtso",
       "linux/dts/piano-display-interconnects.dtso",
       "linux/dts/piano-tsens.dtso"
     ],

@@ -4,6 +4,7 @@ import fcntl
 import hashlib
 import io
 import json
+import os
 import subprocess
 import sys
 import tarfile
@@ -47,7 +48,10 @@ def main(argv):
     kernel = record['kernel']
     source = json.loads((ROOT / 'build/release/source-manifest.json').read_text())
     args = ['python3', 'tools/package_release.py',
-            '--uefi', 'artifacts/product/PianoUEFI-product.img',
+            '--uefi', 'artifacts/product/' +
+            ('MiroUEFI-product.img'
+             if os.environ.get('SUNUEFI_TARGET', 'miro') == 'miro'
+             else 'PianoUEFI-product.img'),
             '--kernel', 'artifacts/kernels/release',
             '--kernel-source', source['worktree'],
             '--dtb', 'vendor/piano-linux/board.dtb',
