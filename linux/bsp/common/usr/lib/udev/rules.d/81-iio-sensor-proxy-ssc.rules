@@ -1,6 +1,12 @@
 # 发行版自带的 80-iio-sensor-proxy.rules 只给 fastrpc 设备标了 ssc-light 与
-# ssc-compass，但 iio-sensor-proxy 的 drv-ssc-accel.c 与 drv-ssc-proximity.c
-# 都靠 IIO_SENSOR_PROXY_TYPE 里有没有对应标记来决定是否调用 discover。
-# 缺了 ssc-accel，加速度计驱动永远不会被发现，桌面报 "No accelerometer"，
-# 屏幕也不会跟着转。这里补上加速计与距离传感器的标记。
-SUBSYSTEM=="misc", KERNEL=="fastrpc-adsp*", ENV{IIO_SENSOR_PROXY_TYPE}+="ssc-accel ssc-proximity"
+# ssc-compass，而 iio-sensor-proxy 的 drv-ssc-accel.c、drv-ssc-proximity.c 都靠
+# IIO_SENSOR_PROXY_TYPE 里的标记决定是否调用 discover。缺 ssc-accel 时加速度计
+# 永远不会被发现，桌面报 "No accelerometer"。
+#
+# ACCEL_MOUNT_MATRIX 把面板坐标换算到重力坐标。实测竖握时重力落在传感器 Y 轴
+# 正方向（约 +9.2 m/s²），而 iio-sensor-proxy 的判定里 landscape_rotation =
+# atan2(y, sqrt(x²+z²))，y 为正会被判成 bottom-up。这块面板的 Y 轴与常规相反，
+# 所以矩阵同时翻转 X 与 Y（绕 Z 轴 180°），保留 Z 作为屏幕法线。
+#
+# 校准结果：竖握报 normal，横握报 right-up。
+SUBSYSTEM=="misc", KERNEL=="fastrpc-adsp*", ENV{IIO_SENSOR_PROXY_TYPE}+="ssc-accel ssc-proximity" ENV{ACCEL_MOUNT_MATRIX}="-1, 0, 0; 0, -1, 0; 0, 0, 1"

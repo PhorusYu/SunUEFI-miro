@@ -123,3 +123,35 @@ ExecStart=/usr/sbin/adsprpcd sensorspd
 - 重编并安装 `libssc`（带属性类型修复与 bound-open 补丁）、`iio-sensor-proxy`
   （带 claim-race 补丁）——两者都没解决加速度计问题
 - `/var/lib/piano-sensors/` 存放导入的配置与注册表副本
+
+## 挂载矩阵与自动旋转
+
+补上 `ssc-accel` 标记后加速度计被发现，但姿态被算成 `bottom-up`（上下颠倒）。
+`iio-sensor-proxy` 的判定是：
+
+```c
+portrait_rotation  = atan2(x, sqrt(y*y + z*z));   /* >35° 才判竖向 */
+landscape_rotation = atan2(y, sqrt(x*x + z*z));   /* >35°：y>0 → bottom-up，y<0 → normal */
+```
+
+实测竖握时重力落在传感器 Y 轴**正**方向（约 +9.2 m/s²），于是被判成 `bottom-up`。
+说明这块面板的 Y 轴与常规相反，矩阵要同时翻转 X 与 Y：
+
+```
+ENV{ACCEL_MOUNT_MATRIX}="-1, 0, 0; 0, -1, 0; 0, 0, 1"
+```
+
+（参考项目给同款平板用的是 `0, 1, 0; -1, 0, 0; 0, 0, 1`，那是绕 Z 轴 90° 的版本，
+在这台机器上会得到 `left-up`，不适用。）
+
+校准后 `monitor-sensor` 的实测输出：
+
+```
+Accelerometer orientation changed: normal      ← 竖握
+Accelerometer orientation changed: right-up    ← 横握
+```
+
+### 还需要重启会话
+
+`mutter` 在会话启动时就查询一次"有没有加速度计"，那时这些标记还不存在（udev 规则是
+登录之后加的），于是它没有接管旋转。**注销重新登录**（或重启）之后自动旋转才会生效。
