@@ -1,0 +1,87 @@
+# 相机硬件真相（2026-11-29，取自 Android 厂商日志）
+
+在 Android 里打开相机，抓 `dmesg` 增量与 `/sys/class/regulator/*` 状态，得到厂商
+驱动实际使用的传感器与电源。这份数据推翻了我们此前基于厂商设备树做的多处推断。
+
+## 传感器型号
+
+| 位置 | 厂商驱动名 | 备注 |
+| --- | --- | --- |
+| 主摄（广角） | `miro_sunny_ovx8000_wide_i` | `sensor_id:0x565` |
+| **前摄** | `miro_sunny_ov20b40_front_i` | |
+| 长焦 | `miro_ofilm_s5kjn5_bu24619_tele3x_i_ois` | 带 OIS |
+| 超广角 | `miro_ofilm_s5kkd1_ultra_i` | |
+
+主线没有 OVX8000 / OV20B40 的驱动，自写之前先确认这两颗的寄存器手册是否可得。
+
+## 主摄（sensor0）的完整接线
+
+取自厂商设备树 `qcom,cam-sensor0`：
+
+```
+cci-master      1                     ← 挂在 CCI1 上
+csiphy        1
+CAMIF_MCLK1   GPIO 90
+CAM_RESET1    GPIO 6
+cam_vana      camera_wide_avdd_ldo    2.8 V
+cam_vio       pm_humu_l10              1.8 V
+cam_vdig      pm_v8i_l1                1.104 V
+cam_vaf       pm_humu（对焦马达）
+```
+
+`camera_wide_avdd_ldo` / `camera_tele_avdd_ldo` 是厂商自定义的 regulator-fixed：
+
+```
+camera_wide_avdd_ldo  regulator-fixed  2800000 µV  GPIO 127
+camera_tele_avdd_ldo  regulator-fixed  2200000 µV  GPIO 129
+```
+
+## 打开相机时实际被拉起的电源
+
+从 `regs.A` 与 `regs.B` 的差异：
+
+```
+camera_wide_avdd_ldo    enabled   2800000
+camera_tele_avdd_ldo    enabled   2200000
+pm8010m_l2              enabled   1056000
+pm8010m_l4              enabled   1800000
+pm8010m_l6              enabled   2800000
+pm8010m_l7              enabled   3104000
+pm_humu_l10             enabled   1800000
+pm_humu_l11             enabled   1000000
+pm_humu_l2 / l8         enabled   3104000
+pmr_nalojr_l6           enabled   1776000
+cam_cc_titan_top_gdsc   enabled
+cam_cc_ofe_gdsc         enabled
+cam_cc_ipe_0_gdsc       enabled
+cam_cc_tfe_2_gdsc       enabled
+```
+
+关键对照：**`pm8010m_l1` 与 `l3` 是 disabled 的**——而 M2 阶段我们一直在使能
+这两路（来自厂商设备树里 `cam-sensor1` 的 supply phandle），方向就错了。
+
+## 我们缺什么
+
+1. **PMH0101（厂商称 `pm_humu`）整颗缺失。** 板级 DTS 只有 pm8550(b)、
+   pm8550ve(d/f/g/i)、pm8550vs(j)、pm8010(m)。主摄的 `cam_vio` 就在
+   `pm_humu_l10` 上。这颗 PMIC 在树里有 `pmh0101.dtsi`（SPMI0 SID 1），
+   但板级文件没引入，也没有对应的 `qcom,pmh0101-rpmh-regulators` 稳压器组。
+2. **两个相机专用 LDO 缺失**：`camera_wide_avdd_ldo`（GPIO127）、
+   `camera_tele_avdd_ldo`（GPIO129），都是 regulator-fixed。
+3. **pm8010m 的电压配置与厂商不一致**：我们的板级 DTS 照 MTP 抄了
+   l4 = 2.8 V、l7 = 2.96 V，厂商实际是 l4 = 1.8 V、l7 = 3.104 V，
+   而 l1(1.104) / l3(2.8) 相机根本不用。
+
+## 建议路线
+
+主摄（OVX8000）要先把 PMH0101 补齐，工作量最大但收益最高；前摄（OV20B40）的
+`cam_vana/vio` 落在 pm8010m 上（我们已有），只差正确的 `cam_vdig`
+（`pmr_nalojr_l7`，实测该路在相机打开时是 disabled 800 mV，需要按前摄的实际
+配置复核）。先做前摄这条更短的路径，再回头补 PMH0101 打通主摄。
+
+## 采数据的方法
+
+在 Android（root）下运行脚本：先抓 `/sys/class/regulator/regulator.*` 的
+name/state/microvolts 与 `dmesg`，再 `am start -a android.media.action.STILL_IMAGE_CAMERA`，
+等待约 18 秒后重复抓取，最后 diff 两份快照。`/sys/kernel/debug/gpio` 在 Android 上
+受 SELinux 限制读不到，但稳压器状态与内核日志已经足够定位。
