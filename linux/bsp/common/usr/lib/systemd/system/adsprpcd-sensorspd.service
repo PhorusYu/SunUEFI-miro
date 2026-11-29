@@ -1,0 +1,19 @@
+# 传感器保护域（SSC）的 FastRPC 守护进程。adsprpcd 的第一个参数选择要服务的
+# PD：sensorspd 对应 ADSP 上的 Snapdragon Sensor Core，libssc 通过 QRTR 与它
+# 交换 QMI 消息。该 PD 逐个发布传感器，所以让 iio-sensor-proxy 排在它之后。
+[Unit]
+Description=sensorspd aDSP RPC daemon for the Snapdragon Sensor Core
+After=dev-fastrpc\x2dadsp.device
+ConditionPathExists=/dev/fastrpc-adsp
+
+[Service]
+Type=exec
+ExecStart=/usr/sbin/adsprpcd sensorspd
+ExecStartPost=/usr/local/sbin/piano-sensors-wait
+Restart=on-failure
+RestartSec=5
+RestartPreventExitStatus=2 32
+RestartForceExitStatus=SIGTERM
+
+[Install]
+WantedBy=default.target
