@@ -71,3 +71,38 @@ CSIPHY → CSID → VFE（PIX 输出 NV12），与现有 `libcamera` 服务对�
   只装需要的，之前一次性装 1588 个模块导致过开机挂死。
 - 厂商把相机温控、EEPROM、马达都放在用户态，主线没有对应层。
 - TFE980 的硬件统计（AE/AWB 用）没有公开资料，参考项目的文档里也把这块列为缺项。
+
+## M1 结果：CCI 通了，但踩了个引脚复用的坑
+
+启用 `&cci0` 与 `&cci1` 之后：
+
+```
+i2c-3  Qualcomm-CCI        i2c-5  Qualcomm-CCI
+i2c-4  Qualcomm-CCI        i2c-6  Qualcomm-CCI
+i2cdetect 四条总线均可正常扫描
+```
+
+但**触摸屏同时失灵了**，手指点屏幕完全不上报事件。重新绑定触摸驱动时内核给出了原因：
+
+```
+sm8750-tlmm f100000.pinctrl: pin GPIO_114 already requested by ac7b000.cci;
+                             cannot claim for f100000.pinctrl:704
+focaltech-ft3683-spi spi0.0: error -EINVAL: failed to get avdd gpio
+focaltech-ft3683-spi spi0.0: probe with driver focaltech-ft3683-spi failed with error -22
+```
+
+**CCI0 的 SCL 引脚（GPIO 114）就是触摸屏的 AVDD 电源使能。** CCI0 先绑定并
+request 了这个脚，触摸驱动就拿不到，探针失败，设备虽然还在 `/dev/input` 里
+但没有任何事件。
+
+处理方式：
+
+1. 运行时解绑 `ac7b000.cci` 释放引脚，再重新 bind 触摸驱动，立刻恢复，
+   不需要重启；
+2. 板级设备树**不再启用 CCI0**，只保留 CCI1，并在注释里写明原因。
+
+之所以可以不要 CCI0：厂商设备树里主摄走 `cci-master 1`（即 CCI1），
+CCI0 只服务另一颗后摄。这颗引脚的复用关系不在任何文档里，只能靠内核报错发现。
+
+另外那些 `i2c-qcom-cci: master 1 queue timeout` 是 `i2cdetect` 扫总线时的噪声
+（传感器尚未供电，没有器件应答），不代表 CCI 本身有问题。
