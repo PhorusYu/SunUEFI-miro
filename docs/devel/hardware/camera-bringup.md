@@ -106,3 +106,50 @@ CCI0 只服务另一颗后摄。这颗引脚的复用关系不在任何文档里
 
 另外那些 `i2c-qcom-cci: master 1 queue timeout` 是 `i2cdetect` 扫总线时的噪声
 （传感器尚未供电，没有器件应答），不代表 CCI 本身有问题。
+
+## M1.5 结果：CAMSS 管线起来了
+
+补齐时钟之后：
+
+```
+qcom-camss ac04000.isp: Entity type for entity msm_tpg0 was not initialized!
+（三条 TPG 警告，无害）
+/dev/media0                                    → qcom-camss
+/dev/video2 … /dev/video21                     → msm_vfe0..4 各 4 路
+/dev/v4l-subdev*                               → msm_csid0..4、msm_tpg0..2
+```
+
+media 拓扑里 TPG0-2 各连到 5 个 CSID，说明 CSID/VFE 这条链已经完整注册。
+
+### 中间查到的两件事
+
+**VFE 资源表是 piano 专用的。** `camss.c` 里对 `xiaomi,piano` 有单独的
+`vfe_res_sm8750_piano` 表，它比通用 SM8750 表多要求 10 个时钟：
+
+```
+camnoc_nrt_axi
+vfe0_bayer / vfe0_bayer_fast_ahb / cpas_vfe0_bayer
+vfe1_bayer / vfe1_bayer_fast_ahb / cpas_vfe1_bayer
+vfe2_bayer / vfe2_bayer_fast_ahb / cpas_vfe2_bayer
+```
+
+camcc 驱动里 `CAM_CC_TFE_N_BAYER_CLK`、`CAM_CC_CAMNOC_NRT_AXI_CLK` 等都已实现，
+只是 camss 节点没声明，`devm_clk_get()` 返回 -ENOENT。补进 DT 后探针通过。
+
+**打包工具会覆盖 ISP 状态。** `tools/build_miro_ram_boot.py` 的覆盖层里原本硬编码
+`isp@ac04000 { status = "disabled"; }`，板级 DTS 启用不起作用，已改为 okay。
+
+## M2 的准备：前摄的接线已经查清
+
+从厂商设备树解析出的前摄（`cam-sensor1`，I2C 0x10，CSIPHY 4）：
+
+| 项目 | 值 |
+| --- | --- |
+| cam_vio（2.8 V） | `pm8010m` LDOM3 → 我们的 `vreg_l3m_2p8` **已定义** |
+| cam_vana（1.104 V） | `pm8010m` L1 → 我们的 `vreg_l1m_1p1` **已定义** |
+| cam_vdig（1.2 V） | `PMH0101` LDOK7 → 尚未确认对应哪一路 |
+| MCLK | `CAMIF_MCLK4` = GPIO 93，pinctrl `cam_mclk4` 已在 SoC 树里 |
+| RESET | `CAM_RESET4` = GPIO 7 |
+
+也就是说两路关键电源在板级 DTS 里已经有了，剩下的工作是接 MCLK、复位、
+以及确认 vdig，然后把传感器节点挂到 CCI1 上，用 i2cdetect 读芯片 ID。

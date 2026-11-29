@@ -1,0 +1,133 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Phorus <littleyuer666@qq.com>
+Date: Sun, 29 Nov 2026 14:45:38 +0800
+Subject: [PATCH] arm64: dts: qcom: sm8750: wire up the camera control bus and
+ ISP clocks
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Piano 板的相机需要三件事才谈得上出图，这里先解决前两件：
+
+一、控制总线。SoC 设备树里 CAMSS、CSIPHY、CSID、VFE 与三组 CCI 都已定义，
+但全部是 status = "disabled"，板级文件一行都没引用。这里启用 CCI1 与 CAMSS
+本身。CCI0 刻意不开：这块板子上 CCI0 的 SCL 引脚 GPIO114 与触摸屏的 AVDD
+使能复用，启用会把引脚从触摸驱动手里抢走，探针失败后触摸完全不上报事件。
+厂商接线里主摄走 cci-master 1，CCI0 只服务另一颗后摄。
+
+二、ISP 时钟。仓库里的 piano 专用 VFE 资源表额外要求 10 个时钟：
+camnoc_nrt_axi，以及 vfe{0,1,2}_bayer、vfe{0,1,2}_bayer_fast_ahb、
+cpas_vfe{0,1,2}_bayer。camcc 驱动里这些时钟都已实现，但 camss 节点没有声明，
+devm_clk_get() 返回 -ENOENT，整个 CAMSS 探针失败在
+"Fail to init vfe0 sub-device: -2"。补齐之后 /dev/media0 与 20 个视频节点
+正常注册。
+---
+ .../boot/dts/qcom/sm8750-xiaomi-piano.dts     | 41 +++++++++++++++++++
+ arch/arm64/boot/dts/qcom/sm8750.dtsi          | 31 +++++++++++++-
+ 2 files changed, 70 insertions(+), 2 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm8750-xiaomi-piano.dts b/arch/arm64/boot/dts/qcom/sm8750-xiaomi-piano.dts
+index b05a6d83e..873f3037e 100644
+--- a/arch/arm64/boot/dts/qcom/sm8750-xiaomi-piano.dts
++++ b/arch/arm64/boot/dts/qcom/sm8750-xiaomi-piano.dts
+@@ -1458,3 +1458,44 @@ thermal-zones {
+ 		/delete-node/ pmd8028-thermal;
+ 	};
+ };
++
++/*
++ * 相机控制总线。
++ *
++ * SoC 设备树里 CAMSS/CSIPHY/CSID/VFE 与三组 CCI 都已定义，但全部是
++ * status = "disabled"，板级文件也没有引用。这里先把 CCI 打开：传感器挂在
++ * CCI 的 i2c 子总线上，启用后就能按厂商设备树里的地址（前摄 0x10、长焦 0x7a
++ * 等）探测芯片 ID，再据此决定用哪个传感器驱动。
++ *
++ * 厂商设备树给出的接线（cam-sensorN 节点）：
++ *   sensor0  cci-master 1  csiphy 1  后摄主摄（带马达/闪光/EEPROM）
++ *   sensor1                csiphy 4  前摄（I2C 0x10）
++ *   sensor2                csiphy 2  长焦（I2C 0x7a）
++ *   sensor3  cci-master 0  csiphy 3  另一颗后摄（带马达/闪光/EEPROM）
++ */
++/*
++ * 注意：这块板子上 CCI0 的 SCL 引脚（GPIO 114）与触摸屏的 AVDD 使能复用，
++ * 启用 CCI0 会把引脚从触摸驱动手里抢走：
++ *
++ *   sm8750-tlmm: pin GPIO_114 already requested by ac7b000.cci;
++ *                cannot claim for f100000.pinctrl:704
++ *   focaltech-ft3683-spi: failed to get avdd gpio
++ *
++ * 表现就是触摸完全不上报事件。厂商的接线里主摄走 CCI1（cci-master 1），
++ * CCI0 只服务另一颗后摄，所以这里只启用 CCI1。
++ */
++&cci1 {
++	status = "okay";
++};
++
++/*
++ * 相机 ISP（CAMSS）。
++ *
++ * SoC 设备树里 isp@ac04000 是 status = "disabled"，需要板级显式启用，否则
++ * 内核根本不会创建这个平台设备——之前 qcom_camss 模块加载了却没有 /dev/media0，
++ * 原因就在这里。节点里的 reg-names 已经包含 top、csid0..2、csid_lite0/1、
++ * tpg0..2 与 vfe 各段，启用后驱动会按这些寄存器范围注册对应的 subdev。
++ */
++&camss {
++	status = "okay";
++};
+diff --git a/arch/arm64/boot/dts/qcom/sm8750.dtsi b/arch/arm64/boot/dts/qcom/sm8750.dtsi
+index 0b91c0d21..ef695af18 100644
+--- a/arch/arm64/boot/dts/qcom/sm8750.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm8750.dtsi
+@@ -2580,6 +2580,13 @@ fastrpc {
+ 					compatible = "qcom,fastrpc";
+ 					qcom,glink-channels = "fastrpcglink-apps-dsp";
+ 					label = "adsp";
++					/*
++					 * Without this the driver treats the DSP as secure and only
++					 * creates /dev/fastrpc-adsp-secure. adsprpcd attaches to the
++					 * non-secure node to serve the sensors protection domain,
++					 * which is what libssc needs.
++					 */
++					qcom,non-secure-domain;
+ 					memory-region = <&adsp_rpc_remote_heap_mem>;
+ 					qcom,vmids = <QCOM_SCM_VMID_LPASS
+ 						      QCOM_SCM_VMID_ADSP_HEAP>;
+@@ -3409,7 +3416,17 @@ camss: isp@ac04000 {
+ 				 <&camcc CAM_CC_IFE_LITE_AHB_CLK>,
+ 				 <&camcc CAM_CC_IFE_LITE_CPHY_RX_CLK>,
+ 				 <&camcc CAM_CC_IFE_LITE_CSID_CLK>,
+-				 <&camcc CAM_CC_QDSS_DEBUG_XO_CLK>;
++				 <&camcc CAM_CC_QDSS_DEBUG_XO_CLK>,
++				 <&camcc CAM_CC_CAMNOC_NRT_AXI_CLK>,
++				 <&camcc CAM_CC_TFE_0_BAYER_CLK>,
++				 <&camcc CAM_CC_TFE_0_BAYER_FAST_AHB_CLK>,
++				 <&camcc CAM_CC_CAMNOC_RT_TFE_0_BAYER_CLK>,
++				 <&camcc CAM_CC_TFE_1_BAYER_CLK>,
++				 <&camcc CAM_CC_TFE_1_BAYER_FAST_AHB_CLK>,
++				 <&camcc CAM_CC_CAMNOC_RT_TFE_1_BAYER_CLK>,
++				 <&camcc CAM_CC_TFE_2_BAYER_CLK>,
++				 <&camcc CAM_CC_TFE_2_BAYER_FAST_AHB_CLK>,
++				 <&camcc CAM_CC_CAMNOC_RT_TFE_2_BAYER_CLK>;
+ 			clock-names = "camnoc_rt_axi",
+ 				      "cpas_ahb",
+ 				      "cpas_fast_ahb",
+@@ -3430,7 +3447,17 @@ camss: isp@ac04000 {
+ 				      "vfe_lite_ahb",
+ 				      "vfe_lite_cphy_rx",
+ 				      "vfe_lite_csid",
+-				      "qdss_debug_xo";
++				      "qdss_debug_xo",
++				 "camnoc_nrt_axi",
++				 "vfe0_bayer",
++				 "vfe0_bayer_fast_ahb",
++				 "cpas_vfe0_bayer",
++				 "vfe1_bayer",
++				 "vfe1_bayer_fast_ahb",
++				 "cpas_vfe1_bayer",
++				 "vfe2_bayer",
++				 "vfe2_bayer_fast_ahb",
++				 "cpas_vfe2_bayer";
+ 
+ 			interrupts = <GIC_SPI 601 IRQ_TYPE_EDGE_RISING>,
+ 				     <GIC_SPI 603 IRQ_TYPE_EDGE_RISING>,
