@@ -2,7 +2,7 @@
 
 libssc 扩展复用已有 SUID 发现、QMI 传输及 open/close 流程，提供原始报告和已核对布局的向量解码。`piano-ssc-vector` 是限时诊断客户端，不作为服务自启动，也不创建 IIO 设备。
 
-共享补丁由 `config/release.json` 的 `sensors.patches` 接入 `./build.sh sensors`，经标准 Debian quilt/Meson 流程构建。`0003-libssc-raw-vector-reports.patch` 提供报告接口及客户端；sid 包版本见传感器构建与来源。
+共享补丁由 `config/release.json` 的 `sensors.patches` 接入 `./build.sh sensors`，经标准 Debian quilt/Meson 流程构建。`patches/piano-sensors/0003-libssc-raw-vector-reports.patch` 提供报告接口，客户端源码是 `linux/userspace/piano-ssc-vector.c`；构建入口与 sid 源码绑定见[构建手册](../../devel/building.md)。
 
 ## 限时读取原始报告
 

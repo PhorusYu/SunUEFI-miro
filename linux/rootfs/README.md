@@ -19,6 +19,6 @@ Deepin 官方有 ARM64 发布，但本仓库没有已核实的可直接导入 ba
 
 没有选择 BSP 时可生成基础系统+桌面，状态为 `HOST_ROOTFS_DESKTOP_BUILT_BSP_PENDING`。选择完整BSP时缺编译层会拒绝。安装过程中移除发行版 generic kernel包，dispatcher不把它们设为ESP启动项；最终kernel/DTB/label bootstrap由共同发布流水线提供。
 
-桌面默认自动登录锁定密码的 `piano` 用户；通过安装器或可信root控制台首次设自己的密码。没有公共固定密码。每个桌面的200%默认和OSK边界见桌面页，旋转尚依赖传感器确认。
+桌面默认自动登录，账户是 `piano`，密码 `piano123456`（都来自 `config/release.json` 的 `login` 段，由构建时写入）。这是公开仓库里的固定值，只适合本地试用；要联网使用请先改掉，`passwd` 即可，锁屏与 `sudo` 用同一份密码。每个桌面的200%默认和OSK边界见桌面页，旋转尚依赖传感器确认。
 
 官方依据：[Debian trixie ARM64](https://www.debian.org/releases/trixie/arm64/)、[Ubuntu noble ARM64](https://cdimage.ubuntu.com/ubuntu/releases/noble/release/)、[Ubuntu debootstrap/keyring](https://packages.ubuntu.com/noble/debootstrap)、[Arch Linux ARM Generic AArch64](https://archlinuxarm.org/platforms/armv8/generic)、[Deepin发布页](https://www.deepin.org/en/download/)。

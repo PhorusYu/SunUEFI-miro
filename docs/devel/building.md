@@ -1,6 +1,6 @@
 # 构建手册
 
-在电脑或 CI 上用 `./build.sh` 构建 UEFI 镜像、Android 引导助手和各发行版的系统镜像。所有构建都只在本机和容器里进行，不会向连接的手机写入。
+在电脑或 CI 上用 `./build.sh` 构建 UEFI 镜像、Android 引导助手和 Debian GNOME 系统镜像。miro 只适配 Debian sid + GNOME Wayland，所以发布物里的系统镜像只有这一种。所有构建都只在本机和容器里进行，不会向连接的手机写入。
 
 ## 环境要求
 
@@ -53,7 +53,7 @@ docker run --rm -v "$PWD:/workspace" -w /workspace sunuefi-builder bash -euc '
 
 `./build.sh uefi --target miro` 使用 `vendor/miro` 的板级输入和 `patches/firmware`，输出 `artifacts/product/MiroUEFI-product.img` 和 `manifest.json`。镜像文件名跟随 `SUNUEFI_TARGET`：不带 `--target` 时仍沿用历史名 `PianoUEFI-product.img`，打包脚本 `tools/package/release.py` 目前也按这个名字取件。完整 UEFI 构建还需要本地提取的原厂材料，见[本地输入](local-inputs.md)。
 
-`./build.sh module` 读取刚构建的产品，编译前置选择器和八个静态 ARM64 工具，生成 `artifacts/android/SunUEFI-Miro-版本.zip`、`manifest.json` 和 `SHA256SUMS`。它不需要手机、原厂 BOOT 或私有采集目录，Android 内核在模块安装时从设备当前 BOOT 提取。默认从经过签名校验的 Debian ARM64 软件包准备编译用的 sysroot，不执行其中的 ARM64 程序。输入和安装行为见 [Android 引导助手](boot/android-module.md)。
+`./build.sh module` 读取刚构建的产品，编译前置选择器和静态 ARM64 工具（BOOT 重打包、前置请求、分区/镜像工具、`e2fsck`／`resize2fs` 与 F2FS 工具），生成 `artifacts/android/SunUEFI-Miro-版本.zip`、`manifest.json` 和 `SHA256SUMS`。它不需要手机、原厂 BOOT 或私有采集目录，Android 内核在模块安装时从设备当前 BOOT 提取。默认从经过签名校验的 Debian ARM64 软件包准备编译用的 sysroot，不执行其中的 ARM64 程序。输入和安装行为见 [Android 引导助手](boot/android-module.md)。
 
 合体 BOOT 的底层工具单独提供：
 
@@ -80,11 +80,13 @@ docker run --rm -v "$PWD:/workspace" -w /workspace sunuefi-builder bash -euc '
 
 ## 完整系统
 
-各目标共用同一份内核和 UEFI，各自构建根系统：
+产品目标共用同一份内核和 UEFI，只在 Debian GNOME 上构建根系统：
 
 | 目标 | 根系统 | 构建目录 |
 | --- | --- | --- |
 | `debian-gnome` | Debian sid + GNOME | `build/distros/release` |
+
+CI 里的另外五个目标各自走 `./build.sh <目标>-rootfs`，输出到 `build/distros/<目标>-piano`；它们都没有在 miro 上验证，不随发布提供。
 
 [发布配置](../../config/release.json)选择内核版本和[补丁系列](../../patches/linux/README.md)，
 其中包含硬件适配、Gunyah 和 CachyOS BORE 调度补丁。实际使用的提交记录在
@@ -97,7 +99,7 @@ docker run --rm -v "$PWD:/workspace" -w /workspace sunuefi-builder bash -euc '
 
 ```sh
 ./build.sh linux
-./build.sh release-rootfs                    # 也可选 --desktop kde 或 --desktop denial
+./build.sh release-rootfs                    # --desktop kde|denial 属 CI 目标，未在 miro 验证
 ./build.sh package --root-size-mib 8192
 python3 tools/package_sparse_images.py --bundle artifacts/release --output artifacts/fastboot-sparse
 ```
@@ -119,7 +121,7 @@ initramfs 的 BusyBox、分区识别工具和依赖库也由 `config/release.jso
 因此同次构建的系统可以使用同一个启动镜像。
 
 基础系统已经构建过时，用 `./build.sh release-rootfs --resume` 更新内核、硬件包和配置，不重建桌面根。
-需要重编的覆盖包沿用 CI 的独立 sid 构建根。续建保留桌面根的 SunUEFI 软件源，覆盖包编译只使用 Debian 官方源。
+需要重编的覆盖包沿用 CI 的独立 sid 构建根。续建保留桌面根已有的软件源配置，覆盖包编译只使用 Debian 官方源；项目本身还没有发布软件源（见[软件源与文件归属](#软件源与文件归属)）。
 `./build.sh rootfs --distro ID --desktop ID --plan` 会列出发行版和桌面组合的计划，上表是成品构建目标。
 
 内核和桌面包的并行度默认按 CPU 配额与可用内存选择，可用 `--jobs` 覆盖。
@@ -136,25 +138,20 @@ x86 主机用 `./build.sh ffmpeg --sysroot 已完成的sid_ARM64根目录` 构�
 已有 sid ARM64 根目录时，可以单独重建这三组包：
 
 ```sh
-sudo ./build.sh mesa --sysroot build/distros/debian-sid/rootfs
-sudo ./build.sh sensors --sysroot build/distros/debian-sid/rootfs
-sudo ./build.sh ffmpeg --sysroot build/distros/debian-sid/rootfs
+sudo ./build.sh mesa --sysroot build/distros/release/rootfs
+sudo ./build.sh sensors --sysroot build/distros/release/rootfs
+sudo ./build.sh ffmpeg --sysroot build/distros/release/rootfs
 ```
 
 ### 共用构建与缓存
 
-Build products 先准备一次 ARM64 构建容器，再并行构建 UEFI 和 Android 模块、内核包、设备配置和相机包。覆盖包随后按 Debian 构建。发布阶段签名并上传 R2，从公开域名验签和核对索引后，各系统才从对应的软件源安装这一批包。中间产物不增加用户下载项，各阶段的日志仍合并进 `logs.zip`。
+`Build products` 先准备一次 ARM64 构建容器，再并行构建 UEFI 和 Android 模块、内核包与设备包（含相机包），覆盖包随后按 Debian 构建。中间产物不增加用户下载项，各阶段的日志仍合并进 `logs.zip`。仓库目前没有对外发布软件源，覆盖包索引只在本次构建内使用，见[软件源与文件归属](#软件源与文件归属)。
 
 Debian 覆盖包在由官方签名 sid 源引导的 ARM64 构建根中编译。各包按原生配方安装构建依赖和运行依赖。完整桌面、文字编辑器和 Chromium 由系统镜像阶段安装；这些应用的依赖不影响覆盖包构建。
 
-仅安装 `task-kde-desktop` 不会带入 Plasma 的桌面外壳，也不会保证电池服务可用。
-镜像检查同时核对已安装的包和桌面外壳的实际文件。
+镜像检查同时核对已安装的包和桌面外壳的实际文件；GNOME 的桌面外壳由 `task-gnome-desktop` 带入，缺项即构建失败。
 
-最新版本，所以已经开始的任务要等镜像组装结束，下一批才会替换公开索引。
-构建任一 Arch 镜像时，两套发行版的 SensorProxy 包一起检查和发布。共用的
-如果从还会直接复制传感器服务的构建目录续建，安装器会拒绝覆盖无主文件；
-请指定新的构建输出目录。
-同批的各发行版仍并行构建。
+每个目标使用独立的构建目录（`build/distros/release` 与 `build/distros/<目标>-piano`），不要把一份构建目录复制成另一个目标续建。
 镜像组装读取发布任务验签成功后传来的包清单；重跑重新构建了包时，也不会读回旧清单。
 
 同一轮任务通过 GitHub Actions 产物传递构建器、共享固件和内核、设备包及
@@ -170,7 +167,7 @@ Debian 覆盖包在由官方签名 sid 源引导的 ARM64 构建根中编译。�
 固定 LLVM 归档、固件中间对象及 ccache 分开缓存，避免每次下载工具链或因小改动完全丢失对象缓存。只保存 LLVM 压缩归档，不把展开后十余 GiB 的目录占满 Actions cache。构建容器按 Dockerfile、固定基础镜像及构建器区分，载入时核对归档摘要和 OCI 镜像 ID。每种共享缓存只有一个写入 job，本地入口通过文件锁串行更新并原子发布缓存记录。
 LLVM 缓存缺失时重新下载同一官方归档，并核对固定的 SHA256。
 
-本地需要连续构建多个发行版时，在已准备好的构建环境里使用同一入口：
+本地需要连续构建多个目标时，在已准备好的构建环境里使用同一入口：
 
 ```sh
 python3 tools/build/shared_products.py ensure --kind firmware
@@ -186,16 +183,14 @@ python3 tools/build/shared_products.py verify --kind kernel
 
 只改主机检查入口不会使产品缓存失效；UEFI 的变量处理脚本只影响固件缓存。
 
-CI 实际重编覆盖包时，使用该次运行和重试编号增加原生包修订号：Debian 在配方版本后加 `+sunuefi.<运行编号>.<重试编号>`，Arch 使用 `pkgrel` 的数字子修订。属于同一源包的多个二进制包保持同一版本。命中缓存或直接使用 Debian 官方签名的 FastRPC 包时，保留原版本和原文件；本地构建默认仍使用配方版本。
+CI 实际重编覆盖包时，使用该次运行和重试编号增加原生包修订号：Debian 在配方版本后加 `+sunuefi.<运行编号>.<重试编号>`（`tools/build/overlay_release.py`）；CI 里 Arch 目标的 pacman 包用 `pkgrel` 的数字子修订。属于同一源包的多个二进制包保持同一版本。命中缓存或直接使用 Debian 官方签名的 FastRPC 包时，保留原版本和原文件；本地构建默认仍使用配方版本。
 
-它们的依赖，以及系统已安装的对应拆包；例如不会同时安装两种 JACK 实现。
-镜像完成后回读这一批实际装入的版本。首次换用标准 V4L2 模块时，先从共用索引撤下旧插件并验签回读，
-`libcamera-docs` 共用。
+同一类实现不重复安装，例如不会同时安装两种 JACK 实现。
+镜像完成后回读这一批实际装入的版本。
 
-只改 `tools/repo/` 下的软件源发布逻辑时，UEFI 和输入不变的覆盖包可以复用缓存；
-Valve 的包数据库，再开始编译覆盖包。
+只改 `tools/repo/` 下的软件源发布逻辑时，UEFI 和输入不变的覆盖包可以复用缓存；这段代码不改变任何已公开的下载地址，因为项目还没有发布软件源。
 
-`./build.sh camera-package` 在构建容器中生成 `piano-camera` 的两种 ARM64 原生包。
+`./build.sh camera-package` 在构建容器中生成 `piano-camera` 的 ARM64 原生包；Debian 用 `.deb`，CI 的 Arch 目标另出 pacman 变体。
 相机包使用发行版的用户空间接口头文件和静态库，不依赖某一次内核编译。
 缓存按相机源码、依赖补丁、配方、版本和构建器区分；只更新内核时复用原包。
 发布版本和最低内核元包版本在 `config/release.json` 的 `camera_package` 中；
@@ -235,7 +230,7 @@ CPU 型号由 `linux/dts/piano-cpu-model.dtso` 给八个 CPU 节点加标准 `mo
 | 设备树 | 组合板级 DTB、overlay 和绑定转换，按内核版本打包 | 生成启动文件时选取同版文件，逐步收敛到内核源码中的板级设备树 |
 | Linux 设备固件 | 显示校准和触屏通过[原生包](../../linux/bsp/README.md#设备固件包)安装，其他固件仍由组装脚本安装 | 发行版提供通用固件，设备包补齐板级固件 |
 | ALSA UCM、udev 及音频拓扑 | 成品安装 `piano-device-config` 和 `piano-audio-topology` | 开源拓扑随独立包更新，剩余硬件运行文件继续按组件打包 |
-| 相机 | 两种包管理器安装 `piano-camera`；`v4l2loopback` 随匹配内核安装 | 主摄仍在 bring-up，出图后由标准 libcamera 路径接管并移除过渡服务 |
+| 相机 | Debian 包装入 `piano-camera`（pacman 变体只服务 CI 的 Arch 目标）；`v4l2loopback` 随匹配内核安装 | 相机仍不可用：四颗传感器都不在 I2C 应答，主摄 OVX8000 从未出图；出图后由标准 libcamera 路径接管并移除过渡服务 |
 
 Linux 设备固件包括 ADSP、CDSP、ath12k、蓝牙、GPU、
 VPU、内屏和触屏文件，来源由 `config/release.json` 和组件清单记录。
@@ -296,17 +291,14 @@ DTB 与内核一同构建和按版本安装，避免旧内核使用被覆盖的�
 ```
 
 Debian 复用 initramfs-tools 和 systemd-boot 提供的内核、initramfs 钩子；
-`55-initrd.install` 将生成的 initramfs 交给 systemd。直接安装版本化内核包时，
-APT 也会先配置匹配的设备树与 `piano-boot-config`，再生成启动文件。
+`piano-boot-config` 另装入 `usr/share/initramfs-tools/hooks/piano`，把板级固件带进 initramfs。
+直接安装版本化内核包时，APT 也会先配置匹配的设备树与 `piano-boot-config`，再生成启动文件。
 Debian 可能在挂载根之前加载数字信号处理器（DSP）驱动。`piano-boot-config` 的
 initramfs 钩子会带上已安装的 ADSP、CDSP 固件头和分段，升级引导配置也会触发
-initramfs 重建。手机已确认两颗 DSP 在冷启动时自动运行，Type-C 和 USB 网络随之上线，
+initramfs 重建。两颗 DSP 在 miro 冷启动时的行为尚未记录为已验证项（未验证）；
 保留的旧启动项不受这次重建影响。
 
-并按 [ArchWiki 的 kernel-install 配置](https://wiki.archlinux.org/title/Kernel-install)
-屏蔽 preset 模式的两条 mkinitcpio 事务钩子，避免重复生成。
 固件、initramfs 工具及相关启动组件更新时，事务钩子重建所有已安装内核的启动文件。
-miro 的 mkinitcpio 配置只跳过这些钩子，保留系统及用户配置的其他钩子。
 
 systemd-boot 本身由发行版提供。成品启用 systemd 的 `systemd-boot-update.service`，
 用软件包里的 EFI 文件更新启动分区上的副本，不需要写固件变量。`piano-boot-config`
@@ -325,8 +317,8 @@ Debian 把 ESP 挂在 `/boot/efi`，APT 管理的内核文件仍留在根文件�
 从包管理器卸载不用的旧内核，不会为了给新版本腾空间而删除已有入口。
 
 默认 `/etc/kernel/install.conf` 为 `layout=bls`；需要 UKI 时改为 `layout=uki`。
-Arch 系运行 `sudo kernel-install add-all`；Debian 的内核文件在 `/boot`，
-运行 `sudo kernel-install add "$(uname -r)" "/boot/vmlinuz-$(uname -r)"`，
+Debian 的内核文件在 `/boot`，运行
+`sudo kernel-install add "$(uname -r)" "/boot/vmlinuz-$(uname -r)"`，
 或为需要添加的其他版本明确指定 release 和内核文件。BLS 使用 systemd 的
 `90-loaderentry.install`；UKI 使用 `60-ukify.install` 和 `90-uki-copy.install`。
 `/etc/kernel/cmdline` 可以覆盖包内的默认启动参数，
@@ -342,12 +334,10 @@ Arch 系运行 `sudo kernel-install add-all`；Debian 的内核文件在 `/boot`
 
 成功安装新启动项以后，启动分区保留最新内核和一份回退内核；连续升级但还没重启时，
 优先把正在运行的版本留作回退。通过 systemd 的 `bootctl` 移除更早的 miro 启动项及
-不再被引用的文件，不改其他系统的引导。Debian 和 Arch 的设备内核都按 release 使用
+不再被引用的文件，不改其他系统的引导。设备内核按 release 使用
 不同包名，旧版本的模块和 DTB 仍由包管理器管理；需要回退时，在 systemd-boot 菜单选旧版。
 相机 `v4l2loopback` 模块也按 release 并存，由内核元包安装匹配版本并交给
 包管理器更新模块索引。
-Arch 默认不生成可选的 `fallback` initramfs；它包含同一内核的更多模块，
-不能替代保留旧版内核。
 卸载旧版内核会移除该版本的启动项，不删除其他系统的启动项。
 原生包要求 systemd 258 或更高版本。如果同一版本从 BLS 切换成 UKI，
 卸载也会调用 systemd 的 BLS 插件清理旧启动项。
@@ -364,27 +354,20 @@ Arch 默认不生成可选的 `fallback` initramfs；它包含同一内核的更
 不等于标准 CAMSS／libcamera 已经打通。
 源码和配方随包可取得，通用补丁被上游收录后删除本地副本。
 
-`https://sunuefi-repo.okassets.uk`。APT 使用 `apt/dists/sid` 和
-只有为 Valve 用户空间重建的包放入增量仓。同名包优先使用排在前面的仓库，
-没有覆盖的包从 `sunuefi` 取得。
+**本项目至今没有发布任何软件源。** `piano-boot-config` 会写入 `https://sunuefi-repo.okassets.uk`
+（`tools/package/boot.py:18`），但这只是上游基础设施留下的地址：该域名下没有已发布的索引，
+文档曾写过的 pacman 端点实测 404，不要把任何 URL 当成能用 `apt` 或 `pacman` 安装的来源。
+`tools/repo/publish.py` 生成签名索引并上传 R2，同样属于上游基础设施，还没有在本项目跑通：
 
---key <指纹> --output <新目录> <包文件...>` 生成签名索引，
-加 `--publish` 后使用 `R2_ENDPOINT`、`R2_BUCKET`、`R2_ACCESS_KEY_ID` 和
-`R2_SECRET_ACCESS_KEY` 上传。上传先完成不可变包文件和签名，再更新索引，
-同名文件内容变化即拒绝；保留旧包，不执行远端删除。
-APT 先上传 SHA512 和 SHA256 的 `by-hash` 索引，再更新 `InRelease`。
-发布后从公开域名核对两种地址，避免 APT 退回可能仍被缓存的 `Packages.gz`。
-下次发布从这份签名索引继续。
-如果索引已选中更新的版本，发布会停止；用高于已发布版本的包重新构建。
-`pipewire-v4l2-source`。旧插件从相应仓库的当前索引移除；
-旧归档和已签名的索引仍可用于回退。
+- `publish.py` 维护 `apt`、`sunuefi`、`sunuefi-steamos` 三个仓库前缀；上传先完成不可变包文件和签名，
+  再提交索引，同名文件内容变化即拒绝，保留旧包、不执行远端删除。
+- APT 先上传 SHA512 和 SHA256 的 `by-hash` 索引，再更新 `InRelease` 作为提交点；
+  上传中断时可以从上一份完整索引继续。
+- 共享内核包完成后 CI 才构建覆盖包；`build-products.yml` 的 `repository` 步骤只在共享内核任务成功时运行。
+
 同一上游内核版本的新 ABI 必须推进 `abi_epoch`，避免摘要的字母顺序决定升级方向。
-共享内核包完成后，CI 先与公网签名索引比对，再构建各发行版的软件包；
-公网暂时无法验签时，发布步骤仍从 R2 核对实际索引。
-不能关闭签名检查。上传中断时，发布工具仍可从上一份完整索引继续。
 
 依据：[Debian 内核包与钩子](https://kernel-team.pages.debian.net/kernel-handbook/ch-update-hooks.html)、
-[Arch 内核打包](https://wiki.archlinux.org/title/Kernel/Arch_build_system)、
 [`kernel-install`](https://www.freedesktop.org/software/systemd/man/latest/kernel-install.html)。
 
 ## 产物位置
@@ -410,7 +393,7 @@ GitHub Actions 的 **Build products** 先做[主机检查](testing.md#ci-检查)
 | --- | --- |
 | `SunUEFI-Module.zip` | Android 引导助手模块 ZIP |
 | `SunUEFI-UEFI-Fastboot.zip` | 用于 `fastboot boot` 的独立 UEFI 镜像 |
-| `SunUEFI-ESP.zip` | 各发行版共用的稀疏 ESP 镜像 |
+| `SunUEFI-ESP.zip` | 所有目标共用的稀疏 ESP 镜像 |
 | `SunUEFI-Root-发行版.zip` | 对应[构建目标](#完整系统)的稀疏 root 镜像 |
 | `logs.zip` | 合并的构建日志、来源清单和校验记录 |
 
@@ -424,7 +407,9 @@ GitHub Actions 的 **Build products** 先做[主机检查](testing.md#ci-检查)
 
 `installer` 只在电脑上整理文件。它把 `install_piano.py`、启动脚本 `install.sh` 和 `install.cmd`、`INSTALL.md`、校验记录复制到一个新目录，`--bundle artifacts/release` 会把磁盘镜像一并放进 `bundle/`，`--product` 则只放 UEFI 镜像。目录必须是新的，已有的目录会被拒绝。
 
-`install` 才会连接手机，由 `tools/install_piano.py` 提供三个操作：
+`install` 才会连接手机，由 `tools/install_piano.py` 提供三个操作。该工具仍按上游 piano 设备识别
+（`discover_serial` 要求 `ro.product.device == piano`，提示文案也写着小米平板 8 Pro），
+所以在 miro 上是未验证路径：
 
 | 操作 | 作用 |
 | --- | --- |

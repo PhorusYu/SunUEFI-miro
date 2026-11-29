@@ -13,8 +13,7 @@ SunUEFI 不替换原厂引导程序。正常扫描和启动不会改写 Android 
 
 强制重启后仍然回不到 Android 时，先不要继续刷写，记下屏幕状态和电脑上 `fastboot devices` 的输出再求助。
 
-已安装 systemd-boot，但旧固件仍提示找不到启动文件时，先返回 Android。
-更新引导助手后，在 **维护** 页点 **重新安装引导**。无需重装 Linux。
+HyperOS 更新覆盖了合体 BOOT，或者固件提示找不到启动文件时，先返回 Android，在助手的 **维护** 页点 **重新安装引导**。无需重装 Linux。
 
 ## 更新报启动分区空间不足
 
@@ -40,8 +39,8 @@ BOOT=/dev/block/by-name/boot$(getprop ro.boot.slot_suffix)
 
 ## 原厂 Recovery
 
-SunUEFI 不使用 Recovery 分区安装。原厂引导程序不会为独立的 Recovery 镜像加载 vendor_boot 和 pvmfw，启动会停在 Fastboot，所以安装器拒绝 `--recovery`。如果之前自己刷过类似的镜像，请恢复原厂 Recovery 镜像。保存了 Linux 路线的同时进入 Recovery，在设备上还没有试过。
+SunUEFI 不使用 Recovery 分区安装。原厂引导程序不会为独立的 Recovery 镜像加载 vendor_boot 和 pvmfw，启动会停在 Fastboot，所以命令行安装器收到 `--recovery` 会直接拒绝。如果之前自己刷过类似的镜像，请恢复原厂 Recovery 镜像。保存了 Linux 路线的同时进入 Recovery，在设备上还没有试过。
 
 ## 关于数据
 
-`fastboot boot` 只在内存里运行。安装器和助手只写 `sunuefi_esp` 和 `sunuefi_root` 两个分区，不碰其他分区。合体 BOOT 会改写 BOOT 分区，恢复原样需要原厂 BOOT 镜像，可以用[合体 BOOT 的还原工具](../devel/boot/combined-boot.md)无损还原。动手之前先备份 BOOT 分区。
+`fastboot boot` 只在内存里运行。命令行安装器和助手的镜像刷写只写 `sunuefi_esp` 和 `sunuefi_root` 两个分区。安装合体 BOOT 会改写 BOOT 分区，恢复原样需要原厂 BOOT 镜像，可以用[合体 BOOT 的还原工具](../devel/boot/combined-boot.md)无损还原。动手之前先备份 BOOT 分区。

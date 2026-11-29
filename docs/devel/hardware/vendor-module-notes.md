@@ -5,7 +5,7 @@
 但里面的字符串、参数和 DT 属性名把厂商的实现思路暴露得很清楚。
 
 提取物留在主机侧 `/root/vendor-mods/out/`：`all-modinfo.txt`（5006 行）、
-`digest.txt`、`report.txt`。
+`digest.txt`、`report.txt`、`power-list.txt`。
 
 ## 睡眠与低功耗
 
@@ -211,7 +211,7 @@ AOP 共享内存的描述符：
 | s2idle 能进、能保持 | 墙钟 61 秒，单调时钟只走 1.5 秒 |
 | 挂起期间没有省电 | 415 mA，与清醒待机无差别 |
 | 硬件支持集群塌陷 | 原厂 Android 的 CL5 计数三万次、驻留 129 秒 |
-| 我们的计数读数为 0 是读取问题 | 主线 `qcom_stats` 只认到 `sdm845-rpmh-stats`，SM8750 用 v4 |
+| 我们的计数读数为 0 是读取问题 | 主线 `qcom_stats` 只匹配 `qcom,rpmh-stats` 与 `sdm845-rpmh-stats`，SM8750 用 v4 |
 
 所以下一步不是继续找计数器，而是在两个方向里选一个：
 

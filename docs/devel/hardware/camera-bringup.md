@@ -30,13 +30,15 @@ TPG v2.3.0          3 个 VFE + 2 个 VFE Lite
 CAMCC（kaanapali）  CCI（三组，各两个 i2c 主机）
 ```
 
-内核配置也已经在：
+内核配置也已经在（`patches/linux/7.3/0242-EXTERNAL-arm64-configs-piano.patch`）：
 
 ```
 CONFIG_VIDEO_QCOM_CAMSS=m
 CONFIG_CLK_KAANAPALI_CAMCC=m     ← Kaanapali 就是 SM8750 的代号
-CONFIG_V4L2_CCI=m                CONFIG_MEDIA_CONTROLLER=y
+CONFIG_I2C_QCOM_CCI=m            ← CCI 的 i2c 适配器，符号名不是 V4L2_CCI
 ```
+
+`CONFIG_MEDIA_CONTROLLER` 由 CAMSS 在 Kconfig 里 select。
 
 板级设备树里 `&camss`、`&cci1` 是 `okay`，`&cci2` 也开着（留给前摄探测），
 `cci0` 保持 `disabled`（原因见下）。
@@ -82,7 +84,9 @@ CSIPHY → CSID → VFE（PIX 输出 NV12）。链路的驱动侧已经注册，
 - `qcom_camss` 与 `clk-kaanapali-camcc` 都是模块。装模块要只装需要的，之前一次性
   装 1588 个模块导致过开机挂死。
 - 厂商把相机温控、EEPROM、马达都放在用户态，主线没有对应层。
-- TFE980 的硬件统计（AE/AWB 用）没有公开资料，参考项目的文档里也把这块列为缺项。
+- TFE980 的统计 write master 寄存器在 MiCode 与 Qualcomm 公开的 `cam_tfe980.h`
+  里已有描述，缺的是统计 payload 的布局、长度和实机数据，见
+  [TFE980 公开资料与 metadata](camera-controls.md#tfe980-公开资料与-metadata)。
 - 主线 `drivers/media/i2c/` 里没有 OVX8000、OV20B40、S5KJN5、S5KKD1 中的任何一颗，
   自写之前先确认寄存器手册是否可得。
 
@@ -161,13 +165,18 @@ camcc 驱动里 `CAM_CC_TFE_N_BAYER_CLK`、`CAM_CC_CAMNOC_NRT_AXI_CLK` 等都已
 
 | 项目 | 值 |
 | --- | --- |
-| cam_vana（2.8 V） | `camera_wide_avdd_ldo`，GPIO 127 |
+| cam_vana（2.8 V） | `camera_wide_avdd_ldo`，GPIO 127，高有效 |
 | cam_vio（1.8 V） | pm8550 ldo10（`vreg_l10b_1p8`） |
-| cam_vdig（1.104 V） | pm8550ve ldo1（`vreg_l1i_1p104`），写成 1.2 V 会整机复位 |
+| cam_vdig（1.104 V） | pm8550ve ldo1，写成 1.2 V 会整机复位 |
 | cam_vaf（1.8 V） | pm8550 ldo7（`vreg_l7b_1p8`） |
 | MCLK | `cam_mclk1` = GPIO 90 |
 | RESET | GPIO 6 |
 | CCI | CCI1 |
+
+表里是厂商实测的接线值，补丁集还差两步：板级 DTS 里 vdig 那一路的节点名是
+`vreg_l1i_1p2`（`1200000` µV，见 `0241-EXTERNAL-arm64-dts-sm8750-piano.patch`），
+`0480-LOCAL-arm64-dts-qcom-sm8750-main-camera-wiring.patch` 的 `miro-cam-probe`
+节点仍引用它，电压还没改成 1104000 µV，`cam_vaf` 也还没写进节点。
 
 结果是 CCI1 上只有 `0x54`（模组 EEPROM）应答，`0x20` 的 OVX8000 本体在四种时序
 组合、19.2／24／26 MHz 三种时钟下都不应答。剩下的怀疑方向和取厂商 `power_setting`
@@ -175,3 +184,5 @@ camcc 驱动里 `CAM_CC_TFE_N_BAYER_CLK`、`CAM_CC_CAMNOC_NRT_AXI_CLK` 等都已
 
 前摄仍只有厂商 DT 的预测值（`cam-sensor1`，I2C 0x10，CSIPHY 4，MCLK4 = GPIO 93，
 RESET4 = GPIO 7），这些都没有在 miro 上验证过；主摄这条路走通之前不铺开。
+地址本身还有矛盾：厂商 DT 写 0x10，Android 日志里前摄打印的是
+`slave_addr:0x20`（见[相机硬件真相](camera-hardware-truth.md)），两处不一致。

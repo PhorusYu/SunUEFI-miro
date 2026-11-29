@@ -11,7 +11,9 @@
 
 这颗芯片的固件只接受 s2idle（挂起时只冻结任务，SoC 电源域不变）：`/sys/power/mem_sleep` 里列着 `deep`，但往
 `/sys/power/state` 写 `deep` 会被固件回以 `EINVAL`，实际可用的只有 `freeze`。
-设备树与配置文件因此只声明 s2idle，并屏蔽磁盘休眠、混合睡眠及先挂起后休眠。
+设备树与 `50-miro-sleep.conf` 因此只声明 s2idle，并屏蔽磁盘休眠、混合睡眠及
+先挂起后休眠；桌面 overlay 里那份写着 `MemorySleepMode=deep` 的旧配置仍需
+清理，否则会盖掉这条设置，见[电源键与睡眠](power-button.md)。
 
 RTC 闹钟可以准时唤醒：实机做过 60 秒与 182 秒两次，墙钟时间与闹钟一致，
 `/sys/kernel/debug/sleep_time` 记到对应时段，唤醒后面板、VPU 编解码器和

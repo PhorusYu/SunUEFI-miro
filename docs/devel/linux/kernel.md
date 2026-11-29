@@ -55,8 +55,8 @@ Linux 基线为上游稳定版 `v7.3.3`。miro 的公开硬件适配来自
 继续使用相同刷新率的原生时序。内屏是 1440×3200、120 Hz 的固定面板，
 模式表由面板驱动直接给出，桌面按标准 DRM 模式列表选择。
 
-分辨率下的 200% 相同，但应用和合成器可以生成低分辨率缓冲区。
-仅将原生模式设为 200% 不会启用这条硬件缩放路径。
+低分辨率模式的观感与在原生模式上设 200% 缩放相同，但应用和合成器
+可以各自生成低分辨率缓冲区。仅将原生模式设为 200% 不会启用这条硬件缩放路径。
 
 DSI bridge 从连接器模式表选择同刷新率的原生 `adjusted_mode`；DPU plane
 在完成桌面坐标裁剪后，只转换每路硬件的目标矩形，不修改用户提交的位置和尺寸。
@@ -93,7 +93,7 @@ SVE／SME，也不通过编译选项调整频率或温控。
 
 ## 可移动存储的文件系统
 
-原厂 `piano_defconfig` 只启用 `VFAT_FS`。FAT32 介质因此可以直接挂载，
+公开的 `piano_defconfig` 只启用 `VFAT_FS`（`linux/configs/piano-filesystem.config` 的注释同样如此说明）。FAT32 介质因此可以直接挂载，
 而消费级 U 盘更常见的 exFAT 和 NTFS 会在挂载阶段被拒绝，报
 `Filesystem type exfat not configured in kernel`。分区枚举本身是好的，
 `lsblk` 能看到设备，只有挂载失败。
@@ -171,8 +171,8 @@ Linux 保留 SoC 原有的 hot／critical 阈值，没有复制厂商停核策�
 
 ### 游戏手柄
 
-[`linux/configs/piano-gamepad.config`](../../../linux/configs/piano-gamepad.config) 为四个
-系统启用主线 `xpad`、`hid-microsoft`、`hid-nintendo`、`hid-playstation`
+[`linux/configs/piano-gamepad.config`](../../../linux/configs/piano-gamepad.config) 为手机上
+的 Debian 启用主线 `xpad`、`hid-microsoft`、`hid-nintendo`、`hid-playstation`
 和 `hid-sony`，同时开启 joystick 设备接口、振动及驱动支持的指示灯功能。
 USB Xbox／XInput 设备使用 `xpad`；蓝牙 HID 通过 BlueZ、UHID／HIDP 和
 对应 HID 驱动进入 evdev，不使用 USB xpad。设备连接成功但 Steam 没有输入时，
@@ -181,7 +181,7 @@ USB Xbox／XInput 设备使用 `xpad`；蓝牙 HID 通过 BlueZ、UHID／HIDP �
 
 磁盘启动统一使用 `linux/userspace/disk-bootstrap`，支持发布镜像的 LABEL 和
 开发镜像的 PARTUUID。ext4 先正常回放日志，再转为读写；救援环境保留 GENI I²C、GPI、
-Nanosic 驱动和 MCU RAM 固件，这些来自内核对原厂磁吸键盘的支持，miro 本身没有这种键盘。
+Nanosic 驱动和 MCU RAM 固件，这些来自上游 piano 的磁吸键盘支持，miro 没有这种键盘，也不提供对应的输入功能。
 
 相机和视频初始化脚本在内存映射已经为 `DMA` 或 `DMA-FQ` 时直接沿用，
 可以正常重启服务。驱动绑定后重复写 IOMMU group 的类型会被内核拒绝，
@@ -244,7 +244,8 @@ APDO 的最低、最高电压，请求始终落在该范围内；不能只校验
 公开成功结果，也不继续高压和直充策略。解绑时先禁用并排空轮询，防止尚未注销的
 GLINK 回调再次排队。
 
-0028 对照原厂 `qcom_subpmic_sync_cfg_work()`，把已有设备树节点
+[`0349`](../../../patches/linux/7.3/0349-LOCAL-power-piano-otg-configuration.patch) 对照原厂
+`qcom_subpmic_sync_cfg_work()`，把已有设备树节点
 `mca,qcom_subpmic` 的 OTG 配置通过 `0x201a` 同步给 ADSP。四个小端 32 位
 字段依次为 `otg_boost_src`、`gpio_chip_type`、`vdd_boost_en`、`otg_ovp_en`；
 miro 的前两项为 0、1，后两项 GPIO 未配置，沿用原厂的 `-1`。
@@ -254,7 +255,7 @@ miro 的前两项为 0、1，后两项 GPIO 未配置，沿用原厂的 `-1`。
 
 ADSP 崩溃恢复还会同步注销 ASoC 声卡；音频进程保留已移除声卡的句柄时，
 `snd_card_disconnect_sync()` 会等待句柄关闭，进而阻塞 PDR 与 ADSP 重启。
-此时充电属性返回 `-ENODEV`，需要与正常的功耗和温度限流区分。0028 处理
+此时充电属性返回 `-ENODEV`，需要与正常的功耗和温度限流区分。0349 处理
 上述 OTG 初始化触发源，没有改变声卡注销和 DMA 资源释放的等待条件。
 
 未启用直充时，Linux 的电池充电电流从 38°C 以上每升高 1°C 下调 300 mA，普通 PD 在
@@ -904,11 +905,12 @@ stream ID 和 mask。原厂安全会话 9 不作为普通 Linux 计算会话使�
 正常 DMA 映射由内核完成，没有在用户空间写 SMMU 寄存器。
 
 2026-10-22 正常重启后，CDSP 收到 ready／handover 中断并进入 running，
-11 个计算会话均使用 DMA domain。`cdsprpcd` 已打开 DSP 端的
-`adsp_default_listener`，无需重启服务，之前连续出现的能力查询错误消失。
-这证明固件启动和 RPC 基础通信可用；具体神经网络、视觉及计算库仍需
+11 个计算会话均使用 DMA domain。DSP 侧的 FastRPC 守护进程由 Debian
+`fastrpc-support` 的 udev 规则启动，无需手工重启，之前连续出现的能力查询
+错误消失；该守护进程不由本仓库安装，程序名和监听端点未在仓库中记录，
+未验证。以下结果证明固件启动和 RPC 基础通信可用；具体神经网络、视觉及计算库仍需
 对应用户空间和 DSP 程序支持，不能仅凭服务启动宣称这些应用全部完成。
 
 随后一次 deep 挂起由 RTC 在约 22 秒后唤醒，ADSP、CDSP 继续 running，
-`cdsprpcd` 的重启计数保持为零，Wi-Fi、蓝牙和 USB 恢复连接。
+该守护进程的重启计数保持为零，Wi-Fi、蓝牙和 USB 恢复连接。
 CPU 离线期间仍有 GPIO 中断亲和性告警，未把这项告警隐藏或标为已修复。

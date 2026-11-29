@@ -19,7 +19,7 @@
                        ├─► 显示 SimpleInit 图形菜单
                        │
                        ▼ 无操作五秒，或手动启动 Linux
-                     systemd-boot 自动发现版本化 UKI
+                     systemd-boot 读取 ESP 上的启动项（默认 BLS Type #1，可选 UKI）
                        │ systemd-stub → Linux EFI stub
                        │
                        ▼ ExitBootServices 安全退出
@@ -67,16 +67,27 @@ SunUEFI 提供与原厂 Bootloader 不同的 Fastboot 服务：
 sunuefi_esp/
 ├── EFI/
 │   ├── BOOT/BOOTAA64.EFI
-│   ├── systemd/systemd-bootaa64.efi
-│   └── Linux/linux-<release>.efi   # 内核、initramfs、DTB、启动参数
-└── loader/loader.conf
+│   └── systemd/systemd-bootaa64.efi
+├── linux/<release>/
+│   ├── linux        # 内核 Image
+│   ├── initrd       # initramfs
+│   └── board.dtb    # 设备树
+└── loader/
+    ├── loader.conf
+    └── entries/linux-<release>.conf   # BLS Type #1 启动项，含 devicetree 行和启动参数
 ```
 
-各根系统产品共用上面的初装 ESP。systemd-boot 识别 `EFI/Linux/` 中
-UKI 的系统信息和内核版本；发行版更新通过标准钩子生成自己的 UKI，
-不要求使用固定文件名或产品 rootfs。
+启动镜像默认用 BLS Type #1：内核、initramfs 和设备树分开放在 `/linux/<release>/`，
+启动项放在 `/loader/entries/`。`./build.sh esp --boot-layout uki` 可以改用 systemd 的
+`ukify` 把同样四个文件封装成 `/EFI/Linux/linux-<release>.efi`，两种布局由同一份
+`tools/package_release.py` 生成。发行版侧的标准钩子（`kernel-install`、`bootctl`、
+`ukify`）生成的启动项也由 systemd-boot 读取，不要求固定文件名或产品 rootfs。
 
-旧的 Linux `boot.img` 和分文件 BLS 配置不再是产品入口，更新固件时需同步
-更新启动镜像（ESP），不必覆盖已有 root。UEFI 自动适配本次启动的内存布局，
-不按 12/16 GB 制作 UKI。内存与退出身份的处理见
+只有 Debian sid + GNOME 这套产品在 miro 上验证过；CI 里另外五个根系统目标
+（`debian-kde`、`debian-denial`、`nyarch-gnome`、`arch-denial`、`steamos`）使用同一份
+ESP 布局，但没有在 miro 上验证，也不随发布提供。
+
+旧的 Linux `boot.img` 不再是产品入口：内核、initramfs 与 DTB 由 ESP 提供，更新固件时需
+同步更新启动镜像（ESP），不必覆盖已有 root。UEFI 自动适配本次启动的内存布局，
+不按 12/16 GB 制作启动镜像。内存与退出身份的处理见
 [UEFI 核心](uefi-core.md#esp-启动文件与系统交接)。

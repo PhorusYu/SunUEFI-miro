@@ -12,9 +12,10 @@
 | `uefi/platforms/miroPkg/` | 手写模板 | miro 的平台描述、内存映射、原生模块清单与组件引用，也是产品组装的基线；修改前核对生成工具 |
 | `uefi/platforms/pianoProductPkg/` | 脚本生成 | 产品构建的临时平台，由 `miroPkg` 复制改名得到（目录名沿用 piano），不提交，不要手工修改里面的文件 |
 | `linux/configs/`、`linux/dts/` | 手写配置 | 内核配置片段与设备树 overlay，直接修改 |
-| `linux/bsp/`、`linux/rootfs/`、`linux/desktops/` | 手写配方 | 多发行版支持、根系统装配与桌面环境配置，直接修改 |
+| `linux/bsp/`、`linux/rootfs/`、`linux/desktops/` | 手写配方 | BSP 配置包、根系统装配与桌面环境配置，直接修改；只有 Debian sid + GNOME 在 miro 验证，其余配方的目标是 CI 构建（`debian-kde`、`debian-denial`、`nyarch-gnome`、`arch-denial`、`steamos`），没有在 miro 上验证，不随发布提供 |
 | `android/` | 手写源码 | Android 引导助手模块和重打包工具，直接修改 |
 | `patches/` | 手写补丁 | 固件、内核与软件包系列的登记和补丁文件，直接修改，规则见[补丁管理](patches.md) |
+| `config/` | 手写配置 | 发布配置（`config/release.json` 的存储、内核、固件与登录设置）以及 Mesa、相机、PipeWire 等组件的固定版本与补丁系列引用，直接修改 |
 | `tools/` | 手写脚本 | 构建、打包、检查脚本，直接修改 |
 | `tests/` | 手写测试 | 主机端 Python 和原生 C 测试，直接修改 |
 | `upstream/` | 子模块 | 固定提交的上游源码，不要直接在里面修改，改动通过 `patches/` 表达 |

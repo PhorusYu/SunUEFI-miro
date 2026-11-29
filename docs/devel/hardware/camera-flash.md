@@ -23,13 +23,15 @@ subdev，`flash-leds` 没有可以挂靠的相机节点，曝光窗口也无从�
 
 共享的 [flash overlay](../../../linux/dts/piano-camera-flash.dtso) 禁用原厂
 flash 节点和 trigger 配置，在原位置创建标准 PM8550 `led-controller@ee00`。
-overlay 最后一段把 `flash-leds` 写进 `cci-ml` bus 1 上的 `camera@10`，那是能出图的
-板上才存在的后摄节点；miro 没有这个节点，这一段不会落地，因此现在没有
-`MEDIA_LNK_FL_ANCILLARY_LINK` 把闪光灯和相机连起来。绑定见
+overlay 最后一段把 `flash-leds` 写进 `cci-ml` bus 1 上的 `camera@10`，那是上游钢琴
+平板的后摄 S5KJN1 节点（overlay 注释里写着这个名字）；miro 上没有这个节点，这一段不会
+落地，因此现在没有 `MEDIA_LNK_FL_ANCILLARY_LINK` 把闪光灯和相机连起来。绑定见
 [qcom,spmi-flash-led.yaml](https://github.com/torvalds/linux/blob/master/Documentation/devicetree/bindings/leds/qcom,spmi-flash-led.yaml)。
 
-内核配置（原文件未收录）启用 `LEDS_CLASS_FLASH`、`LEDS_QCOM_FLASH`、
-`V4L2_FLASH_LED_CLASS` 和 `VIDEO_V4L2_SUBDEV_API`。驱动提供 torch brightness、
+内核配置见 [linux/configs/piano-flash.config](../../../linux/configs/piano-flash.config)：
+`CONFIG_LEDS_CLASS_FLASH=m`、`CONFIG_LEDS_QCOM_FLASH=m`、
+`CONFIG_V4L2_FLASH_LED_CLASS=m`、`CONFIG_VIDEO_V4L2_SUBDEV_API=y`；
+`MEDIA_CONTROLLER` 与 `V4L2_ASYNC` 由 Kconfig select。驱动提供 torch brightness、
 flash brightness、timeout、strobe 和 fault。V4L2 wrapper 提供对应的标准控件；
 节点编号随探测顺序变化，应通过 media graph 和设备名定位，不固定 `/dev/v4l-subdevN`。
 V4L2 关灯时读回已设置的档位，下次点亮仍使用该档。开灯时读回由 LED 驱动提供；
@@ -61,9 +63,9 @@ PM8550 没有实际电流的读回回调，不能把亮度控件的数值当作�
 2. `flash-leds` 的 ancillary link：没有后摄节点，overlay 的那一段落不下来；
 3. 可比的帧时间：SOF／EOF 只在 TPG 上有，真实传感器的积分时序无法测。
 
-因此以下结论是能出图的板上测得的，不能算 miro 的结果：100 mA 下 40 ms 和 80 ms 的
-短闪光由后摄画面确认亮帧与随后熄灭；修正前芯片约在 52 和 91 ms 完成下降，换入修正后
-的驱动后约为 42 和 81 ms。miro 要重做这两项，先把主摄 bring-up 推到出图。
+因此以下结论是上游钢琴平板（S5KJN1／OV32D40，能出图）上测得的，不能算 miro 的结果：
+100 mA 下 40 ms 和 80 ms 的短闪光由后摄画面确认亮帧与随后熄灭；修正前芯片约在
+52 和 91 ms 完成下降，换入修正后的驱动后约为 42 和 81 ms。miro 要重做这两项，先把主摄 bring-up 推到出图。
 
 `piano-camera-ctl capture rear --flash` 这类强制闪光拍照命令属于既有相机服务，在 miro
 上没有可用路径；控件、帧关联和命令细节见[相机格式与控件](camera-controls.md#闪光灯)。

@@ -2,8 +2,11 @@
 
 miro 的蓝牙是 WCN7861，走 QCA 的 `hci_qca`／`btqca`。UEFI 启动时从原厂
 `persist` 只读获取蓝牙地址，通过设备树的标准 `local-bd-address` 属性交给 Linux。
-HCI 核心与 QCA 驱动完成控制器配置，原版 BlueZ 可以直接使用，不需要项目的
-地址初始化程序。公共镜像和 ESP 不保存某台手机的 MAC，安装器不改写设备专属地址。
+HCI 核心与 QCA 驱动完成控制器配置，原版 BlueZ 可以直接使用。地址只来自原厂
+`persist`，镜像和 ESP 不为某台手机保存地址，安装器不改写设备专属地址。
+`miro-bt-setup.service` 负责串口参数与 `hci_uart_qca` 重绑定；它在控制器
+仍报 RAW 时还会用 `btmgmt public-addr` 写一个固定地址兜底，这一支与上面那条
+约定冲突，属于待清理项。
 
 ## 板级 NVM 与连接距离
 

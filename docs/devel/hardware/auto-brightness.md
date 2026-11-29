@@ -35,20 +35,22 @@
 
 ## miro 上的现状
 
-随 GSD 包安装的只有一份上游平板曲线 `piano.ini`
+随 GSD 包安装的只有一份平板曲线 `piano.ini`
 （`/usr/share/gnome-settings-daemon/ambient-profiles/piano.ini`），
-它按 `xiaomi,piano` 匹配。miro 的板级设备树 compatible 是
-`xiaomi,miro`、`xiaomi,piano`、`qcom,sm8750`，所以这份 profile 在当前设备树上
-会命中 miro。
+它按 `xiaomi,piano` 匹配。miro 的板级设备树沿用平板文件，compatible 只有
+`xiaomi,piano`、`qcom,sm8750`（`model` 仍报 Xiaomi Pad 8 Pro，见
+`patches/linux/7.3/0241-EXTERNAL-arm64-dts-sm8750-piano.patch`），所以这份
+profile 在设备树上会命中这台手机。
 
 但它的三条门限、nits 曲线和 `K` 都来自平板那台机器的 HyperOS 显示配置与
 外部背光芯片的指数映射（`BL_CFG1` 那种码值→电流关系）。miro 的背光走面板侧
-DBV 通路（0–4095，实测线性），不是同一个芯片接口，所以：
+DBV 码值通路（0–4095，线性写入），不是同一个芯片接口，所以：
 
 * 这些数值不能当 miro 的自动亮度结论，也不应拿来对照“和原厂一致”。
 * miro 目前可用的部分是 GNOME 的原生开关与上游相对映射；
 * miro 专用曲线需要实测面板 DBV 码值范围与真实照度—亮度关系后另写一份
-  profile，再按 `xiaomi,miro` 匹配。
+  profile；发布用的板级设备树目前只报 `xiaomi,piano`，要与平板曲线区分开，
+  得先给这台手机一个独立的 compatible。
 
 传感器一侧已经就绪：`iio-sensor-proxy` 通过 libssc 暴露环境光，
 `monitor-sensor` 能看到 `Has ambient light sensor`，GNOME 设置的电源页因此
@@ -57,8 +59,8 @@ DBV 通路（0–4095，实测线性），不是同一个芯片接口，所以�
 ## 桌面与构建接入
 
 保留 Shell 的用户亮度偏移，由 GSD 输出相对自动亮度目标；同一系列还含
-键盘背光热插拔刷新和[启动时锁屏状态同步](power-button.md#默认设置)。
-上游版本，pkgrel 后追加 `.1`。
+[启动时锁屏状态同步](power-button.md#默认设置)。Debian 包的版本在上游源码
+版本后追加 `+sunuefi1`。
 
 `./build.sh gsd` 从目标 sid 的签名 APT 索引选择并校验源码，在隔离的 ARM64
 builder 中沿原 `debian/rules` 构建。`build/gsd/runtime` 提供 daemon／common 两包，

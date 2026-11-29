@@ -11,7 +11,7 @@
 
 ## UEFI 菜单与 USB
 
-SimpleInit 菜单和 TianoCore 设置页可以显示，用音量键移动、电源键确认，同时按两侧音量键返回。UEFI 阶段的触摸和 USB Host 还没有验证，日常输入仍用手机的音量键和电源键。磁吸键盘、触控笔这类配件是平板时代的方案，miro 没有对应硬件，也不需要准备。UEFI Fastboot 在菜单、固件设置和 Shell 里保持连接。
+SimpleInit 菜单和 TianoCore 设置页可以显示，用音量键移动、电源键确认，同时按两侧音量键返回。UEFI 阶段的触摸和 USB Host 还没有验证，日常输入仍用手机的音量键和电源键。UEFI Fastboot 在菜单、固件设置和 Shell 里保持连接。
 
 电脑能识别 UEFI 设备时，可以查询固件：
 
@@ -43,7 +43,7 @@ fastboot -s SunUEFI-piano getvar product
 
 ## 触控笔、红外和 RGB 灯
 
-Redmi K80 Pro 没有触控笔、红外发射器和 RGB 灯，也没有侧边指纹，项目不为这些硬件提供功能。平板时代的笔充电、笔校准和侧键映射说明不适用于这台手机。
+Redmi K80 Pro 没有触控笔、红外发射器、RGB 灯、磁吸键盘和侧边指纹，项目不为这些硬件提供功能。
 
 ## 外接设备
 
@@ -53,10 +53,6 @@ Redmi K80 Pro 没有触控笔、红外发射器和 RGB 灯，也没有侧边指�
 ## 临时启动
 
 用 `fastboot boot` 临时启动时，优化构建的 UEFI 镜像可能停在 `Synchronous Exception`，同一份源码改用 NOOPT 构建的镜像能正常进 Linux。刷进 BOOT 分区的那份镜像不受影响。见[临时启动](temporary-boot.md)。
-
-## 桌面与发行版
-
-* 常见 Windows 游戏需要特定参数时，属于游戏和运行库自身的机制，与固件或系统无关。
 
 ## 其他
 

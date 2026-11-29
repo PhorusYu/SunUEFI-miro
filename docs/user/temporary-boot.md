@@ -13,7 +13,7 @@
 
 * Redmi K80 Pro（`miro`），Bootloader 已解锁，重要数据已备份。
 * 电脑装有 `adb` 和 `fastboot`，并有一根 USB-C 数据线。
-* `SunUEFI-UEFI-Fastboot.img`：按[下载说明](install-from-artifact.md#下载)获取 `SunUEFI-UEFI-Fastboot.zip` 并解压。也可以自己构建，输出在 `artifacts/product/`，见[构建手册](../devel/building.md)。
+* UEFI 镜像：`./build.sh uefi --target miro` 输出 `artifacts/product/MiroUEFI-product.img`；不带 `--target` 时沿用历史名 `PianoUEFI-product.img`，CI 的 `SunUEFI-UEFI-Fastboot` 产物取自后者（`tools/package/release.py` 也按这个名字取件）。构建方法见[构建手册](../devel/building.md)。
 
 这个镜像只含 UEFI，不含 Android 内核。助手安装的合体 BOOT 则把同一个 UEFI 和设备当前的 Android 内核打包在一起。
 
@@ -30,7 +30,7 @@ fastboot getvar unlocked      # 应显示 unlocked: yes
 ## 2. 临时加载
 
 ```sh
-fastboot boot SunUEFI-UEFI-Fastboot.img
+fastboot boot MiroUEFI-product.img
 ```
 
 返回 `OKAY` 只说明原厂 Bootloader 收下了镜像。接着确认 UEFI 在运行：

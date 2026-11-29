@@ -1,6 +1,6 @@
 # UEFI 设置页面
 
-SimpleInit 提供面向触摸的图形菜单；TianoCore 设置页面使用 UEFI 文本控制台。
+SimpleInit 提供图形菜单，在 miro 上用音量键和电源键操作；TianoCore 设置页面使用 UEFI 文本控制台。
 miro 的内屏是 1440×3200 竖屏（面板 `xiaomi,miro-o11u`，`o11u_42_02_0a_dsc_cmd`），
 GOP（UEFI 的图形输出协议）帧缓冲同样是 1440×3200。默认 8×19 字形的 80×25 页面在竖屏上只占上部一块区域。
 
@@ -36,7 +36,7 @@ SimpleInit、截图和操作系统使用原来的接口，不切换物理显示�
 * `uefi/components/product-support/Library/ConsoleScale/`：缩放和中文翻译。
 * `tools/prepare_product_console.py`、`tools/prepare_product_ui.py`：在构建副本生成字形并接入 GraphicsConsole。
 * `tools/prepare_gui_profile.py`：默认语言与设置页构建项。
-* `uefi/core/PianoKeys.c`：标准按键设备与映射。
+* `uefi/core/input/PianoKeys.c`：标准按键设备与映射。
 
 合体 BOOT 的实机检查确认菜单可见、可用音量键移动与电源键确认，常用菜单为中文。
 菜单、设置和 Shell 切换时保留同一个 Fastboot 服务。
@@ -53,17 +53,16 @@ Shift+Tab 切换焦点，方向键在编辑状态保留各自方向，Home、End
 传给控件；每个键后向 LVGL 发送一次释放，连续相同按键不会合并。音量键
 仍可代替左右调节，电源键确认；输入框编辑时空格保留为空格。
 接 OTG 键盘时，右 Ctrl 加 `1` 到 `0`、`-`、`=` 输出 F1 到 F12，因此
-右 Ctrl + `=` 是 F12，可以进入固件设置。
-
-上游平板键盘套的 MCU 通路（`uefi/components/pogo-product/`、
-`uefi/core/PianoPogoReport.c`）作为共用源码保留。miro 没有这类配件，
-本文不再展开；没有键盘套时该通路不发布输入设备，实体音量键和电源键照常可用。
+右 Ctrl + `=` 是 F12，可以进入固件设置。USB Host 与 OTG 键盘还没有在 miro 上
+验证，日常输入仍是手机的音量键和电源键，见
+[已知问题](../../user/known-issues.md#uefi-菜单与-usb)。
 
 ## 触屏
 
 miro 的触控芯片是 FocalTech FT3683，挂在 `spi@a88000`（`focaltech_ts@0`）上。
 固件用 TLMM GPIO 位操作 SPI 读点，坐标就是 1440×3200 竖屏，以标准
-`AbsolutePointer` 发布，SimpleInit 直接用它点按，不需要绝对坐标以外的换算。
+`AbsolutePointer` 发布（实现在 `uefi/components/miro-touch/`）。UEFI 阶段的
+触摸还没有在 miro 上验证，菜单只用音量键和电源键操作，点按不作为可用输入。
 
 * 引脚：MISO 40、MOSI 41、CLK 42、CS 43；AVDD 114、RESET 161、IRQ 162。
 * 每次从寄存器 `0x01` 读 14 字节；`mode 0` 与 `mode 2` 两种上报格式，
@@ -76,17 +75,13 @@ miro 的触控芯片是 FocalTech FT3683，挂在 `spi@a88000`（`focaltech_ts@0
 * 日志 `SUNUEFI_MIRO_TOUCH` 汇总状态、芯片 ID、帧数、事件数、坏帧和传输次数，
   `SUNUEFI_MIRO_TOUCH_ID` 记录读到的芯片 ID。
 
-现有记录里还没有 miro 上的点按实测。判读方式是点按菜单后在 ramlog 里看
+现有记录里还没有 miro 上的点按实测，UEFI 菜单也不使用触屏。判读方式是点按后在 ramlog 里看
 `frames`／`events` 是否增长、`bad` 是否稳定；`bad` 持续增长说明读帧失败，
 而不是坐标换算问题。
 
-上游平板的 NT36532 触控固件下载与 GPI DMA 通路
-（`uefi/components/touch-product/`、`vendor/firmware/piano-touch/`）仍在源码中
-供追溯，miro 构建不使用这条通路。触控笔与压感不在 miro 的支持范围内。
-
 ## 启动项
 
-SimpleInit 默认旋转 0°，直接使用 GOP 的 1440×3200 竖屏画布，与触屏坐标一致。
+SimpleInit 默认旋转 0°，直接使用 GOP 的 1440×3200 竖屏画布。
 界面旋转由 SimpleInit/LVGL 处理，物理显示模式保持原样。
 
 产品驻留核心在 BDS 的控制台初始化完成后启动，先恢复变量和安装安全退出协议。
@@ -116,7 +111,7 @@ UKI 内含内核、initramfs、DTB 和参数，systemd-stub 调用 Linux EFI stu
 静态配置里的默认值不会整份复制到用户文件。
 
 默认中文、旋转 0°（竖屏）、DPI 600，开启动画；菜单显示后无操作五秒自动启动，
-按键、触摸或滚动取消自动启动。“启动 Linux”排在
+音量键、电源键或滚动取消自动启动。“启动 Linux”排在
 第一项并默认选中；Windows 沿用扫描 `EFI/Microsoft/Boot/bootmgfw.efi`
 的方式发现。菜单保留从文件启动、固件设置、UEFI Shell、文件管理器和
 通用工具。菜单内的 Linux、设置、Shell 与重启动作交给同一个驻留核心处理，
@@ -156,7 +151,8 @@ Android 恢复。ext4 驱动在产品核心内部访问 UFS，UEFI 应用只能�
 
 lwext4 的固定来源在 [`config/uefi-ext4.json`](../../../config/uefi-ext4.json)，
 不编译分区或格式化工具。完整原始 `persist` 备份在
-[`vendor/piano/backups/`](../../../vendor/piano/backups/)，不参与固件构建。
+[`vendor/miro/backups/`](../../../vendor/miro/backups/)，不参与固件构建；
+[`vendor/piano/backups/`](../../../vendor/piano/backups/) 是同一份文件（SHA256 相同）。
 
 实现位于 `uefi/components/ext4/` 和 `uefi/components/nv/`，由
 `tools/firmware/prepare_ext4.py`、`tools/prepare_nv_runtime_guard.py` 接入构建。
@@ -276,6 +272,6 @@ PHY 和时钟。无法确认 DMA 已停下时，固件保留资源并拒绝跳�
 
 * `uefi/components/usb-host/PianoUsbTypec.c`：Type-C 状态读取。
 * `uefi/components/usb-host/PianoUsbHost.c`：主机模式寄存器、DMA 和退出。
-* `uefi/core/PianoUsbController.c`：设备与主机角色切换。
-* `uefi/core/PianoUsbHostPci.c`：PCI I/O 层，控制器运行中释放的共享缓冲区保留到 xHCI 停下后再释放。
+* `uefi/core/usb/PianoUsbController.c`：设备与主机角色切换。
+* `uefi/core/usb/PianoUsbHostPci.c`：PCI I/O 层，控制器运行中释放的共享缓冲区保留到 xHCI 停下后再释放。
 * `patches/firmware/mu-basecore/cfb9372/`：U 盘只读。

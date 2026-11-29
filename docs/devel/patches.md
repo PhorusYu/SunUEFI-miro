@@ -62,11 +62,11 @@ Linux 系列按已合入、邮件列表、外部项目和本地改动维护。�
 | 系列或构建依赖 | 产品选择 | 删除或保留的依据 |
 | --- | --- | --- |
 | Mesa | 共用官方 27 开发源码及一份显示缓冲修正 | 上游包含修复后，在手机上确认低分辨率模式可切换，再删除补丁 |
-| GSD、GDM、Mutter | Debian sid 和 Nyarch 的实际 GNOME 51 版本 | 删除旧 GNOME 48／50 专用系列和重复补丁；保留不同产品实际使用的包版本，共享同一修复文件 |
-| UPower | 各发行版原生包 | 已包含背光插拔处理，删除旧 1.90.9 回移和专用构建器，由 GSD 刷新标准背光对象 |
-| FFmpeg、传感器 | sid 原生配方，Arch 系按各自 ABI 构建 | 删除 FFmpeg 7 和 trixie-backports 专用来源；libssc 的向量接口只保留在有消费者的传感器系列中 |
-| 指纹与触控笔 | 不是 miro 的硬件；`libfprint` 1.94.100 和 `libwacom` 2.20 系列仍随四个根系统目标构建 | 保留还是删除取决于是否继续维护上游 piano 目标的软件包；miro 的验收不覆盖这两项 |
-| 相机 | 相机仍在 bring-up，主摄 OVX8000 未出图，标准替代尚未形成 | 不删除仍承担视频、3A、固件初始化或离线对照的实现来换取更小 diff；删除条件以对应系列和[功能对照](hardware/camera-controls.md#现有服务与标准替代)为准 |
+| GSD、GDM、Mutter | Debian sid 的 GNOME 51 版本（`patches/gdm/51.0`、`51.1.1`，`patches/gnome-settings-daemon/51.0`，`patches/mutter/51.0`）；Nyarch 只是 CI 目标，不参与 miro 交付 | 删除旧 GNOME 48／50 专用系列和重复补丁；保留不同目标实际使用的包版本，共享同一修复文件 |
+| UPower | Debian 原生包 | 已包含背光插拔处理，删除旧 1.90.9 回移和专用构建器，由 GSD 刷新标准背光对象 |
+| FFmpeg、传感器 | Debian sid 用 `patches/ffmpeg/9.0.2`；`patches/ffmpeg/9.1` 只为 CI 的 Arch 目标保留，按各自 ABI 构建 | 删除 FFmpeg 7 和 trixie-backports 专用来源；libssc 的向量接口只保留在有消费者的传感器系列中 |
+| 指纹与触控笔 | 都不是 miro 的硬件：触控笔和侧边指纹是上游 piano 平板遗留的实现记录（见[项目状态](../status.md)）；`libfprint` 1.94.100 和 `libwacom` 2.20 系列仍随 CI 的发行版目标构建 | 保留还是删除取决于是否继续维护上游 piano 目标的软件包；miro 的验收不覆盖这两项 |
+| 相机 | 相机不可用：四颗传感器都不在 I2C 应答，主摄 OVX8000 从未出图，标准替代尚未形成 | 不删除仍承担视频、3A、固件初始化或离线对照的实现来换取更小 diff；删除条件以对应系列和[功能对照](hardware/camera-controls.md#现有服务与标准替代)为准 |
 
 运行 `./build.sh check --pattern test_check_patch_series.py` 检查这些规则，Build products 在选择构建目标前运行同一检查。
 检查覆盖当前工作区的全部系列，不依赖 Git 历史或网络。每个系列都要登记有效的产品目标，每份补丁都要登记来源和删除条件，补丁文件必须被系列引用。

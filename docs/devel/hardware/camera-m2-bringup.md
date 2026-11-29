@@ -8,15 +8,18 @@
 加载时使能、卸载时收回：
 
 ```
-vana  2800 mV   ← camera_wide_avdd_ldo（regulator-fixed 2.8 V，GPIO 127）
+vana  2800 mV   ← camera_wide_avdd_ldo（regulator-fixed 2.8 V，GPIO 127，高有效）
 vio   1800 mV   ← pm8550 ldo10（vreg_l10b_1p8）
-vdig  1104 mV   ← pm8550ve ldo1（vreg_l1i_1p104）
+vdig  1104 mV   ← pm8550ve ldo1（DTS 节点 vreg_l1i_1p2，厂商实测 1104000 µV）
 vaf   1800 mV   ← pm8550 ldo7（vreg_l7b_1p8）
 mclk  24000000 Hz ← cambistmclkcc 的 MCLK1，GPIO 90（cam_mclk1_default）
 reset             ← tlmm GPIO 6（CAM_RESET1），电平可经 debugfs 切换
 ```
 
 这些数值来自 Android 侧实测，不是设备树模板值，来源见[相机硬件真相](camera-hardware-truth.md)。
+补丁集和上表还差两步：`0480-LOCAL-arm64-dts-qcom-sm8750-main-camera-wiring.patch`
+的 `miro-cam-probe` 节点只声明了 vana／vio／vdig／mclk／reset，没有 `vaf-supply`；
+`vdig-supply` 指向的还是 `vreg_l1i_1p2`（1.2 V）。
 
 两条踩过的坑值得记下来：
 
@@ -33,8 +36,8 @@ reset             ← tlmm GPIO 6（CAM_RESET1），电平可经 debugfs 切换
 
 ## 卡点：传感器在 I2C 上不应答
 
-四路电源、MCLK 24 MHz、复位两种电平都就绪的情况下，CCI1 的两条总线（i2c-3/4）与
-CCI2 的两条（i2c-5/6）只在 `0x54` 上有应答，那是模组 EEPROM（GT24P128F）；
+四路电源、MCLK 24 MHz、复位两种电平都就绪的情况下，CCI1 与 CCI2 共四条总线
+（`i2c-N` 编号由探测顺序决定，不写死）上只有 `0x54` 有应答，那是模组 EEPROM（GT24P128F）；
 主摄本体按 Android 日志在 `0x20`，始终无应答。
 
 已排除：
@@ -73,4 +76,5 @@ CCI2 的两条（i2c-5/6）只在 `0x54` 上有应答，那是模组 EEPROM（GT
    传感器的驱动，这一步绕不过去。
 
 前摄（OV20B40）还没有碰。厂商 DT 里 `cam-sensor1` 给的是 I2C 0x10、CSIPHY 4、
-MCLK4 = GPIO 93、RESET4 = GPIO 7，这些都没在 miro 上验证过；主摄不亮之前不铺开。
+MCLK4 = GPIO 93、RESET4 = GPIO 7，这些都没在 miro 上验证过，而且 Android 日志里
+前摄报的地址是 `slave_addr:0x20`，和 DT 的 0x10 对不上；主摄不亮之前不铺开。

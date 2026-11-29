@@ -2,7 +2,7 @@
 
 2026-11-29 实测。加速度计、光线、距离、罗盘四个传感器都已接到桌面，自动旋转可用。
 
-## 已经work的部分
+## 已经可用的部分
 
 ```
 QRTR（ADSP node 5）
@@ -86,7 +86,7 @@ fastrpc {
 **2. 导入厂商配置**（`super` 里的动态分区在 Linux 下没有 device-mapper 时用 loop+偏移）
 
 ```sh
-tab=$(piano-sensors-lp-table /dev/disk/by-partlabel/super odm_a)
+tab=$(/usr/lib/piano-sensors/piano-sensors-lp-table /dev/disk/by-partlabel/super odm_a)
 start=$(echo "$tab" | awk '{print $5}'); sectors=$(echo "$tab" | awk '{print $2}')
 loop=$(losetup -r -o $((start*512)) --sizelimit $((sectors*512)) --show -f /dev/disk/by-partlabel/super)
 dump.erofs --path=/etc/sensors/config --cat "$loop" > json.lst   # 73 个文件
@@ -120,8 +120,8 @@ ExecStart=/usr/sbin/adsprpcd sensorspd
 - `sources.list` 加 `contrib` 与 `deb-src`
 - 安装 `libssc-bin`、`libssc-dev`、`iio-sensor-proxy`、`qrtr-tools`、`erofs-utils`、
   `dmsetup`、`strace`、`fastrpc-support`、`libfastrpc1`
-- 重编并安装 `libssc`（带属性类型修复与 bound-open 补丁）、`iio-sensor-proxy`
-  （带 claim-race 补丁）——两者都没解决加速度计问题
+- 重编并安装 `libssc`（属性类型修复、首报有界等待）、`iio-sensor-proxy`
+  （启动失败时回填等待中的 claim）——两者都没解决加速度计问题
 - `/var/lib/piano-sensors/` 存放导入的配置与注册表副本
 
 ## 挂载矩阵与自动旋转

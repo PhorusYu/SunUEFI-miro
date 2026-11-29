@@ -5,7 +5,7 @@
 > 本页写的是设计流程，除明确标注"实机验证"的部分外都还需要验证。
 
 
-这是备用方式：手机上的引导助手不能用时，在电脑上更新手机里已有的 `sunuefi_esp` 和 `sunuefi_root` 分区。日常安装请用手机上的引导助手，步骤见[安装指南](install-from-artifact.md)。
+手机上的引导助手不能用时，在电脑上更新手机里已有的 `sunuefi_esp` 和 `sunuefi_root` 分区。这两个分区只能由手机上的引导助手创建，见[安装指南](install-from-artifact.md)。
 
 > [!WARNING]
 > 刷写 `sunuefi_root` 会覆盖独立系统里的所有文件，先备份自己的数据。不要把这些镜像刷进 Android 的其他分区。
@@ -14,7 +14,7 @@
 
 * 手机已解锁 Bootloader，并且用引导助手创建过独立分区，也就是已有 `sunuefi_esp` 和 `sunuefi_root`。没有的话先在助手的 **存储** 页点 **创建独立分区**。
 * 电脑装有 Android platform-tools（`adb` 和 `fastboot`），并有一根 USB-C 数据线。
-* 按[下载说明](install-from-artifact.md#下载)获取同一版本的 `SunUEFI-ESP.zip` 和 `SunUEFI-Root-发行版.zip`，解压得到 `esp.sparse.img` 和 `root-发行版.sparse.img`。它们是 Android 稀疏镜像，在本流程中交给原厂 Fastboot 刷写，不要直接用 `dd`。
+* 按[下载说明](install-from-artifact.md#下载)自行构建启动镜像和 `debian-gnome` 系统镜像，得到 `esp.img` 和 `root.ext4.img`（稀疏镜像；CI 产物里叫 `esp.sparse.img` 和 `root-debian-gnome.sparse.img`）。在本流程中交给原厂 Fastboot 刷写，不要直接用 `dd`。
 
 仓库里还有命令行安装器 `./build.sh install`（`tools/install_piano.py`），它提供 `inspect`、`plan`、`apply --execute` 三步。这个安装器目前按 `getprop ro.product.device` 等于 `piano` 校验设备，在 `miro` 上会被拒绝，所以本页按原厂 Fastboot 手动刷写。安装器适配 `miro` 后再用它。
 
@@ -27,11 +27,11 @@
    fastboot devices
    ```
 
-2. 把下面命令里的 `SERIAL` 换成上一步看到的序列号，root 文件名换成下载的发行版：
+2. 把下面命令里的 `SERIAL` 换成上一步看到的序列号，两个文件名换成自己构建的镜像：
 
    ```sh
-   fastboot -s SERIAL -S 128M flash sunuefi_root root-debian-gnome.sparse.img
-   fastboot -s SERIAL -S 128M flash sunuefi_esp esp.sparse.img
+   fastboot -s SERIAL -S 128M flash sunuefi_root root.ext4.img
+   fastboot -s SERIAL -S 128M flash sunuefi_esp esp.img
    fastboot -s SERIAL reboot
    ```
 

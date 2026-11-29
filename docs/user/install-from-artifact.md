@@ -6,7 +6,7 @@
 
 
 
-在手机上用 SunUEFI 引导助手安装 Linux：创建独立分区，写入启动镜像和系统镜像，再选择从 Linux 启动。不需要电脑，也不用填写序列号。第一次安装的简要路线见[快速上手](getting-started.md)。
+在手机上用 SunUEFI 引导助手安装 Linux：创建独立分区，写入启动镜像和系统镜像，再选择从 Linux 启动。安装过程不需要电脑，也不用填写序列号。这是目前创建独立分区的唯一途径，但整条链路还没有在 miro 上走通；第一次安装的简要路线见[快速上手](getting-started.md)。
 
 ## 准备
 
@@ -14,17 +14,18 @@
 
 ### 下载
 
-从 [GitHub Releases](https://github.com/PhorusYu/SunUEFI-miro/releases) 选同一正式版本，下载下表中的三个包。想试开发版，在 [GitHub Actions 的 Build products](https://github.com/PhorusYu/SunUEFI-miro/actions/workflows/build-products.yml) 打开同一轮成功构建，下载并解压 `downloads.json` 产物。打开解压后的 `downloads.json`，用其中的链接从 Cloudflare R2 下载。普通镜像保留最近三轮，正式发布的镜像长期保存。
+本项目尚未发布任何版本，GitHub Releases 里没有可用包，也没有对外软件源，现在只能自己构建，步骤见[构建手册](../devel/building.md)。
 
-| 下载包 | 解压后使用的文件 | 用途 |
+| 需要的文件 | 产物位置 | 用途 |
 | --- | --- | --- |
-| `SunUEFI-Module.zip` | `SunUEFI-Miro-版本.zip` | 引导助手模块 |
-| `SunUEFI-ESP.zip` | `esp.sparse.img` | 启动镜像（ESP，即 EFI 系统分区） |
-| `SunUEFI-Root-发行版.zip` | `root-发行版.sparse.img` | 系统镜像（root，即根文件系统） |
+| `SunUEFI-Miro-版本.zip` | `./build.sh module` 写入 `artifacts/android/` | 引导助手模块 |
+| `esp.img`（稀疏） | `./build.sh package` 之后由 `python3 tools/package_sparse_images.py --bundle artifacts/release --output artifacts/fastboot-sparse` 生成 | 启动镜像（ESP，即 EFI 系统分区） |
+| `root.ext4.img`（稀疏） | 同上，系统镜像取 `debian-gnome` 构建目标 | 系统镜像（root，即根文件系统） |
+| `MiroUEFI-product.img` | `./build.sh uefi --target miro` 写入 `artifacts/product/` | 只用于[临时启动](temporary-boot.md)，安装时不需要 |
 
-系统镜像可从[发行版列表](getting-started.md#系统)中选择。启动镜像和引导助手供所有系统使用。若开发构建只列出固件或软件包，换一轮包含所选系统镜像的构建。`SunUEFI-UEFI-Fastboot.zip` 只用于[临时启动](temporary-boot.md)，安装时不需要。
+CI 会把稀疏镜像改名成 `esp.sparse.img` 和 `root-<构建目标>.sparse.img` 再上传，本地构建沿用 `esp.img`、`root.ext4.img`。助手按内容识别稀疏镜像，文件名不受限制，也不需要先在电脑上转换。
 
-把模块 ZIP 和两个镜像文件保存在手机上。模块 ZIP 不要解压，镜像文件放在任意位置，之后在助手里用文件选择器选取。稀疏镜像由助手自己处理，不需要在电脑上转换。
+把模块 ZIP 和两个镜像文件保存在手机上。模块 ZIP 不要解压，镜像文件放在任意位置，之后在助手里用文件选择器选取。
 
 ## 1. 安装引导助手
 
@@ -47,7 +48,7 @@
 
 ## 3. 安装系统镜像
 
-在 **存储** 页的 **安装或更新系统** 里，分别选择 `esp.sparse.img` 和 `root-发行版.sparse.img`，点 **安装所选镜像**，确认后等待完成，期间不要重启或断电。刷写会覆盖独立分区里原有的系统和文件，Android 数据不受影响。
+在 **存储** 页的 **安装或更新系统** 里，分别选择启动镜像和系统镜像，点 **安装所选镜像**，确认后等待完成，期间不要重启或断电。刷写会覆盖独立分区里原有的系统和文件，Android 数据不受影响。
 
 ## 4. 启动 Linux
 
@@ -59,9 +60,9 @@
 
 ## 后续更新
 
-日常更新用系统自带的包管理器。带 SunUEFI 签名软件源的镜像会一同更新项目提供的内核、设备树和其他已打包的设备组件，不需要重新刷系统镜像。
+日常更新用系统自带的包管理器。本项目没有对外发布软件源，内核、设备树和其他设备组件由项目构建的包提供，换版本只能重新刷入系统镜像，或手动安装本地包。
 
-* Debian：运行 `sudo apt update && sudo apt upgrade`。升级只替换包管理器接管的文件，用户自己的设置和 `/var/lib/` 下的运行时数据保留。
+* Debian：运行 `sudo apt update && sudo apt upgrade`，只更新 Debian 官方 sid 的包。升级只替换包管理器接管的文件，用户自己的设置和 `/var/lib/` 下的运行时数据保留。
 
 HyperOS 更新后，在引导助手的 **维护** 页点 **重新安装引导**，恢复合体 BOOT。
 

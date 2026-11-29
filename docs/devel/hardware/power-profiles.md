@@ -1,6 +1,6 @@
 # 电源模式（省电 / 平衡 / 性能 / 持续）
 
-通过 Manager 接入同一个接口。`tuned-ppd` 将档位映射到 TuneD 配置，再由
+桌面通过 PowerProfiles 接口选档。`tuned-ppd` 把档位映射到 TuneD 配置，再由
 TuneD 的 `sysfs` 插件设置 CPU、GPU 上限。
 
 miro 的档位是四档：省电、平衡、性能、持续。PowerProfiles 接口只标准化
@@ -26,13 +26,14 @@ aa{sv} 2 ... "Profile" s "power-saver" ... "Profile" s "balanced"
 
 ```console
 $ busctl get-property ... Profiles
-aa{sv} 3 "power-saver" "balanced" "performance" ... "sustained"
+aa{sv} 4 "power-saver" "balanced" "performance" ... "sustained"
 ```
 
 映射里多列的那一项会随 `Profiles` 一起给出，具体数组长度取决于
 `tuned-ppd` 版本；以 `busctl` 实际输出为准。
 
-两者互斥，镜像只装 `tuned-ppd`（它依赖 `tuned`）。
+两者不能同时占用同一个 D-Bus 名字，镜像启用的是 `tuned-ppd.service`（它依赖
+`tuned`）；装过 `power-profiles-daemon` 的镜像要先把它卸掉。
 
 ## 档位与上限
 
@@ -94,21 +95,28 @@ BindReadOnlyPaths=/etc/tuned/miro-ppd.conf:/etc/tuned/ppd.conf
 
 ## 安装与打包
 
-镜像预装配置包并启用 `tuned-ppd.service`。配置包发布在 SunUEFI 的
+镜像预装 `piano-power-profiles` 配置包，并在组装时启用 `tuned-ppd.service`。
 
-配置源码位于 [`linux/bsp/power-profiles`](../../../linux/bsp/power-profiles)。
-用 `./build.sh bsp package --power-profiles --target debian --format deb --output DIRECTORY`
+配置源码位于 [`linux/bsp/power-profiles`](../../../linux/bsp/power-profiles)，
+按需本地构建：
 
-从旧镜像安装配置包时，已有手工放入的 TuneD 文件应先核对。APT 可接管
-装完后将自定义配置放进 TuneD 的 `/etc/tuned/profiles` 或自己的 systemd
-覆盖文件，不要覆盖 `/usr/lib` 下的包文件。
+```sh
+./build.sh bsp package --power-profiles --target debian --format deb --output DIRECTORY
+```
+
+仓库不附带公开软件源，装包只能来自本地构建的产物。从旧镜像升级时，先核对
+手工放进 `/etc/tuned` 的文件；自定义配置放在 `/etc/tuned/profiles` 或自己的
+systemd 覆盖文件里，不要覆盖 `/usr/lib` 下的包文件。
 
 ## 内核调度接口
 
 内核启用任务和 cgroup 的 `uclamp`（`CONFIG_UCLAMP_TASK` 与
 `CONFIG_UCLAMP_TASK_GROUP`），让应用通过 `sched_setattr()`、systemd 通过
 `CPUUtilizationMin=`／`CPUUtilizationMax=` 提交性能提示。普通任务默认不要求
-最低利用率，也不限制最高利用率；实时任务保留内核默认的性能保障。
+最低利用率，也不限制最高利用率；实时线程的利用率下限默认置 0
+（`kernel.sched_util_clamp_min_rt_default=0`，见
+`linux/bsp/power-profiles/usr/lib/sysctl.d/50-miro-uclamp.conf`），
+以免音频和合成器线程被当成需要跑大核的任务。
 项目没有增加统一的利用率下限、锁核策略或调参服务，已有的 `schedutil`
 动态调频和 BORE 参数不变。启用接口本身不产生节能策略。
 

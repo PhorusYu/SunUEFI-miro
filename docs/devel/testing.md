@@ -41,26 +41,34 @@
 
 ### 标准 rootfs 的硬件验收
 
-验收“换发行版仍可用”时，使用匹配内核、设备树和标准固件目录，安装该发行版
-的 libinput、PipeWire、BlueZ 和 V4L2 工具。不要先安装项目专用服务再把结果算作
-标准组件支持。验证下载与安装流程时，使用完整产品镜像首次启动；在运行中的旧系统
-临时执行新程序，只能证明该程序对应的检查。
+这一节是把硬件结论从项目专用组件剥出来用的标准：使用匹配内核、设备树和标准固件
+目录，安装发行版自带的 libinput、PipeWire、BlueZ 和 V4L2 工具，不先安装项目专用
+服务再把结果算作标准组件支持。在运行中的旧系统临时执行新程序，只能证明该程序对应
+的检查。
+
+目前只有 Debian sid + GNOME 在 miro 上验证过；`debian-kde`、`debian-denial`、
+`nyarch-gnome`、`arch-denial`、`steamos` 只是 CI 的构建目标，没有在 miro 上验证，
+不随发布提供，因此下表的结论只对 Debian sid + GNOME 成立。用完整产品镜像首次启动
+来验证“下载 → 安装 → 首次开机”这条流程也还没有做：项目尚未发布版本，安装器
+`tools/install_piano.py` 按 `ro.product.device == 'piano'` 校验，在 miro 上被拒绝。
 
 | 链路 | 检查与操作 | 必须满足的结果 |
 | --- | --- | --- |
 | 显示与触控 | `libinput list-devices`、`libinput debug-events`；切换刷新率与分辨率，按电源键熄屏三秒再亮屏，十指同时按下并逐指抬起，检查边缘坐标和自动旋转 | 面板按 120 Hz 出图，十指各自独立上报、无鬼点；唤醒后回到原画面，无花屏、无内核显示报错 |
 | 音频 | `pactl info`、`wpctl status`、`speaker-test -c2`、`arecord -f S16_LE -c2`；外放左右声道、双麦录音、USB-C 耳机插拔 | UCM2 自动选中 TFA9865 双扬声器和 WCD9395 麦克风，左右声道可分辨，录音两路都有数据，插拔耳机后切换不重启会话 |
-| 相机 | `cam -l`、`v4l2-compliance`；主摄、前摄、长焦、超广角逐模式拍照与录像，检查曝光、增益和恢复 | libcamera 直接配置 TFE，IPA 使用硬件统计，实际曝光和增益按帧生效；标准路径不依赖 loopback、控制 socket 或软件 ISP。当前四颗传感器都不在 I2C 上应答、主摄 OVX8000 未出图，这一行等出图后再执行，缺项见[相机接口](hardware/camera-controls.md#内核接口与-libcamera) |
+| 相机 | `cam -l`、`v4l2-compliance`；主摄、前摄、长焦、超广角逐模式拍照与录像，检查曝光、增益和恢复 | libcamera 直接配置 TFE，IPA 使用硬件统计，实际曝光和增益按帧生效；标准路径不依赖 loopback、控制 socket 或软件 ISP。当前四颗传感器都不在 I2C 上应答，主摄 OVX8000 从未出图，这一行等出图后再执行，缺项见[相机接口](hardware/camera-controls.md#内核接口与-libcamera) |
 
 记录实际软件版本、物理操作、设备节点和结果。只出现设备、驱动 probe 成功或
 `v4l2-compliance` 的非开流检查通过，都不能替代上述功能验收。
 
-miro 没有触控笔、红外发射、RGB 灯效和侧边指纹，也没有可拆的键盘套，上游 piano
+miro 没有触控笔、红外发射、RGB 灯效、侧边指纹和磁吸键盘，上游 piano
 平板对应的验收项在这里不适用。
 
-相机切到标准路径后还要检查全新安装和旧版升级：全新安装不包含 `piano-camerad`、
-`v4l2loopback` 或项目控制 socket；旧版升级后卸载这些组件，再通过发行版的
-libcamera 和 PipeWire 用普通应用打开摄像头。主摄出图之前这项检查无法执行。
+相机切到标准路径后还要检查全新安装和旧版升级：那次检查要求全新安装不包含
+`piano-camerad`、`v4l2loopback` 或项目控制 socket，旧版升级后卸载这些组件，再通过
+发行版的 libcamera 和 PipeWire 用普通应用打开摄像头。现在的 BSP 仍然带
+`linux/bsp/manifest.json` 里的 `camera` 组（`piano-camerad.service`、`70-piano-camera.rules`、
+`50-piano-camera.conf`），主摄出图之前这项检查也无法执行。
 
 ## CI 检查
 

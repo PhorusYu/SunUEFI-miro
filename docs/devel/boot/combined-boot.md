@@ -11,8 +11,8 @@ vendor_boot、vbmeta、GPT 或非活动槽，也不自动重启／处理 OTA。
 ## 已核对的布局
 
 2026-10-03 RO 采集的原厂 boot_a 文件为 100,663,296 字节（96 MiB），BOOT4
-header_size=1584，GKI 文件长 36,866,560 字节，AArch64 Image span=37,486,592。
-AVB 原 image_size=36,888,576，vbmeta 长 2368 字节，footer 在文件最后 64 字节。
+header_size=1584。这一组尺寸来自一次原厂 BOOT 采集，仓库里没有对应的采集记录，**未验证**；重新核对时以当次读出的 BOOT 为准。
+AVB 格式本身是确定的：vbmeta 长 2368 字节，footer 在文件最后 64 字节。
 GKI 后约 61 MiB 的区域仅有 5393 个非零字节，不能因为大多数是零而丢弃其余
 header、签名、footer 或填充。
 

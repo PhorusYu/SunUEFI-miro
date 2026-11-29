@@ -11,9 +11,9 @@
 
 | 位置 | 厂商驱动名 | 备注 |
 | --- | --- | --- |
-| 主摄（广角） | `miro_sunny_ovx8000_wide_i` | `sensor_id:0x565` |
+| 主摄（广角） | `miro_sunny_ovx8000_wide_i` | `sensor_id:0x5650` |
 | **前摄** | `miro_sunny_ov20b40_front_i` | |
-| 长焦 | `miro_ofilm_s5kjn5_bu24619_tele3x_i_ois` | 带 OIS |
+| 长焦 | `miro_ofilm_s5kjn5_bu24619_tele3x_i_ois`（日志里打印成 `miro_ofilm_s5kjn5_tele3x_i`） | 带 OIS |
 | 超广角 | `miro_ofilm_s5kkd1_ultra_i` | |
 
 主线内核没有 OVX8000、OV20B40、S5KJN5、S5KKD1 中任何一颗的驱动，自写之前先确认
@@ -31,7 +31,7 @@ CAM_RESET1    GPIO 6
 cam_vana      camera_wide_avdd_ldo    2.8 V
 cam_vio       pm_humu_l10              1.8 V
 cam_vdig      pm_v8i_l1                1.104 V
-cam_vaf       pm_humu（对焦马达）
+cam_vaf       pm_humu_l7               1.8 V（VCM 马达）
 ```
 
 `camera_wide_avdd_ldo` / `camera_tele_avdd_ldo` 是厂商自定义的 regulator-fixed：
@@ -144,24 +144,28 @@ while :; do CUR=$(poll); [ "$CUR" != "$PREV" ] && { echo "--- $(date +%H:%M:%S.%
 
 拿到时序后再回到 Linux 按同样顺序复现。
 
-## M2 打通：主摄在 I2C 上应答了（2026-11-29 深夜）
+## M2：主摄上电齐了，I2C 上仍只有 EEPROM 应答（2026-11-29 深夜）
 
-按厂商接线并修正电压后，第一次让主摄在工作状态下被识别：
+按厂商接线并修正电压后，主摄的电源、MCLK 与复位都能按预期拉起，但 CCI1 上应答的
+仍然只有模组 EEPROM `0x54`，`0x20` 的 OVX8000 本体没有应答：
 
 ```
 vana = camera_wide_avdd_ldo   2800 mV  (GPIO127)
 vio  = vreg_l10b_1p8          1800 mV
-vdig = vreg_l1i_1p104         1104 mV   ← 关键：不能用 1.2 V
+vdig = pm8550ve ldo1          1104 mV   ← 厂商实测值，不能用 1.2 V
 mclk = 24 MHz（cam_mclk1_default，GPIO90）
 reset = GPIO6，可切电平
-CCI1 master 0（i2c-3）上 0x54 有应答（master 1 即 i2c-4 整段为空）
+CCI1 上 0x54 有应答（另一条 master 整段为空；i2c 编号随探测顺序变化）
 ```
 
 ### 复位问题的真正原因
 
 此前两次设备自行复位，都发生在把 `vdig` 拉到 **1.2 V** 时。厂商实测值是
-**`pm_v8i_l1` = 1104000 µV**，把 DT 里的 `vreg_l1i_1p2` 改成 `vreg_l1i_1p104`
-（1.104 V）后，单独使能该轨完全正常，随后 vana / vio / mclk / reset 全开也稳定。
+**`pm_v8i_l1` = 1104000 µV**，把板级 DTS 里这一路（`vreg_l1i_1p2`，`1200000` µV，
+见 `0241-EXTERNAL-arm64-dts-sm8750-piano.patch`）按厂商值改成 1104000 µV 后，单独
+使能该轨完全正常，随后 vana / vio / mclk / reset 全开也稳定。补丁集里还没有这一步：
+`0480-LOCAL-arm64-dts-qcom-sm8750-main-camera-wiring.patch` 的 `vdig-supply` 仍指向
+`vreg_l1i_1p2`，节点里也还没有 `cam_vaf`。
 
 电压差 96 mV 就够触发 PMIC 保护——**电源轨电压必须以厂商实测值为准，不能沿用
 MTP 的模板数值**。
@@ -177,19 +181,20 @@ MTP 的模板数值**。
 +2.2 s  cam_cc_tfe_2_gdsc、pm_humu_l2
 ```
 
-`pm8010m_l1` 与 `l3` 全程未出现——它们是我们早期用错的两路。
+`pm8010m_l1` 与 `l3` 全程未出现——它们是我们早期用错的两路。上面的稳压器快照同样没有
+`pm_humu_l7`（后来的 `cam_vaf`），这一路的开关时机还没有采到。
 
 ### 待办
 
 `0x54` 应答的器件身份与寄存器模型还没确认：`0x300A/0x300B` 读到 `0xff`，
-`0x0100` 读到 `0x56`（与厂商日志 `sensor_id:0x565` 的高字节吻合）。厂商 DT 里
+`0x0100` 读到 `0x56`（与厂商日志 `sensor_id:0x5650` 的高字节吻合）。厂商 DT 里
 `cam-sensor0` 没有 `reg` 属性，I2C 地址由 `camera.ko` 的 sensor_lib 决定，
 因此只能靠探测确定。下一步需要确认寄存器宽度（8/16 位）与芯片 ID 寄存器位置，
 再决定是否自写 OVX8000 驱动。
 
 ## 0x54 器件的分析结论
 
-在主摄三路电源 + MCLK + 复位都就绪时，CCI1 master 0（i2c-3）上只有 **0x54** 应答，
+在主摄三路电源 + MCLK + 复位都就绪时，CCI1 上只有 **0x54** 应答，
 且表现如下：
 
 | 现象 | 观察 |
@@ -255,11 +260,13 @@ miro_ofilm_s5kkd1_ultra_i   slot:2  slave_addr:0x5a  sensor_id:0x4841
 
 四种时序组合都不行，加上 cam_vaf 缺失这个事实，下一步就是补上第四路电源再试。
 
-## 补齐四路电源与极性修正后的结果（2026-11-29 收尾）
+## 补齐四路电源后的结果（2026-11-29 收尾）
 
 按厂商 `regulator-names` 补齐第五项 `cam_vaf`（= `pm_humu_l7`，1.8 V，
-板级已有 `vreg_l7b_1p8`，无需改电压），并把两个相机 LDO 的使能极性按厂商
-`gpio = <&tlmm 0x7f 0x00>` 改成低有效。
+板级已有 `vreg_l7b_1p8`，无需改电压），并核对了两个相机 LDO 的使能极性：
+厂商 `gpio = <&tlmm 0x7f 0x00>` 的第三格 `0` 就是高有效，与
+`0480-LOCAL-arm64-dts-qcom-sm8750-main-camera-wiring.patch` 里的 `GPIO_ACTIVE_HIGH`
+加 `enable-active-high` 一致，这一项本来就没写反。
 
 结果：
 
@@ -271,6 +278,9 @@ miro_ofilm_s5kkd1_ultra_i   slot:2  slave_addr:0x5a  sensor_id:0x4841
 | 复位脉冲（高→低）后重试 | 无应答 |
 | CCI1 master 1 / CCI2 两条总线 | 全空 |
 | EEPROM `0x54`（对照组） | **始终正常应答** |
+
+补丁里的 `miro-cam-probe` 节点目前只声明 vana／vio／vdig／mclk／reset，
+`cam_vaf` 还没写进去。
 
 EEPROM 走 `cam_vio`（1.8 V），传感器需要 `cam_vana`（2.8 V）——后者是我们唯一
 无法验证是否真正加上的那一路（`camera_wide_avdd_ldo`，GPIO127）。EEPROM 一直正常

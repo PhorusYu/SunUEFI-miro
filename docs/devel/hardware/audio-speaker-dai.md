@@ -10,8 +10,9 @@ snd-sc8280xp sound: probe with driver snd-sc8280xp failed with error -22
 
 ## 原因
 
-声卡节点由 `tools/build_miro_ram_boot.py` 的覆盖层生成，其中 Speaker Playback
-的 DAI 引用用的是**裸 phandle 数字**：
+声卡节点由 `tools/build_miro_ram_boot.py` 的覆盖层生成，修复前 Speaker Playback
+的 DAI 引用用的是**裸 phandle 数字**（下面是修复前的样子，现在文件里已经是
+`PH_Q6APM_BEDAIS` / `PH_Q6APM` 占位符）：
 
 ```dts
 speaker-dai-link {

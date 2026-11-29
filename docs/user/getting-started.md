@@ -15,15 +15,13 @@
 
 ## 系统
 
-本项目目前只适配 **Debian sid + GNOME Wayland**（`debian-gnome`），root 分区至少 8 GiB，默认中文环境。
-
-仓库的 CI 里还定义了 KDE、Denial、Nyarch、Arch Denial 和 SteamOS 五个构建目标，但它们没有在 miro 实机上验证过，不随发布提供，也不在本页的安装范围里。
+本项目目前只适配 **Debian sid + GNOME Wayland**（构建目标 `debian-gnome`），root 分区至少 8 GiB，默认中文环境。
 
 助手的 **创建独立分区** 提供 32、64、128、256、512 GiB 五档，任选一档都能装下系统镜像。
 
 ## 安装
 
-按[下载说明](install-from-artifact.md#下载)取同一版本的引导助手模块、启动镜像和系统镜像。把解压出来的模块 ZIP 和两个 `.sparse.img` 文件放到手机上，然后：
+本项目还没有发布版本，先按[下载说明](install-from-artifact.md#下载)自行构建或取同一轮的构建产物：引导助手模块 ZIP、启动镜像和系统镜像。把模块 ZIP 和两个镜像文件放到手机上，然后：
 
 1. 在 SukiSU 或 KernelSU 的模块页面安装模块 ZIP，提示出现时按音量＋安装引导，重启。
 2. 在模块卡片上点 **打开 WebUI**，进入引导助手。
@@ -53,9 +51,6 @@ sudo apt update && sudo apt upgrade
 
 本项目没有对外发布软件源，不需要额外添加第三方 APT 或 pacman 仓库。
 
-## 充电记录
-
-`piano-charge-monitor.service` 默认关闭。需要观察充电时，在终端运行：
 ## 充电记录
 
 `piano-charge-monitor.service` 默认关闭。需要观察充电时，在终端运行：

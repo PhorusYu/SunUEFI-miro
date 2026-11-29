@@ -5,7 +5,7 @@
 内核上报电源键 `KEY_POWER` 并负责面板恢复和系统唤醒。发行版的 udev 给按键
 标记 `power-switch`，logind 读取这些事件。GNOME 会话开启时，电源键动作由
 GNOME 设置中的「电源」选项决定；没有桌面接管时使用 logind 的配置。
-miro 没有键盘保护套，`SW_LID` 不会出现，合盖相关的策略在本机没有触发条件。
+miro 是手机，没有合盖传感器，`SW_LID` 不会出现，合盖相关策略在本机没有触发条件。
 
 `systemd-hostnamed` 报的机型来自板级设备树的 `chassis-type`。当前 miro 构建用的
 板级文件仍写着 `chassis-type = "tablet"`（继承上游平板板级文件），所以桌面把
@@ -23,16 +23,21 @@ GSD 电源管理器启动时先读取 GNOME 已有的锁屏状态，再配置空
 背后的背光重新点亮。正常输入仍沿用 GNOME 的唤醒与再次灭屏流程，
 不增加背光轮询服务。
 
-Debian GNOME 镜像允许挂起到内存，屏蔽磁盘休眠、混合睡眠及先挂起后休眠。
-可用的睡眠状态只有 s2idle，见[桌面电源管理与睡眠](sleep.md)。
+`piano-device-config` 只允许挂起，屏蔽磁盘休眠、混合睡眠及先挂起后休眠
+（`linux/bsp/common/usr/lib/systemd/sleep.conf.d/50-miro-sleep.conf`，
+`SuspendState=freeze`）；可用的睡眠状态只有 s2idle，见
+[桌面电源管理与睡眠](sleep.md)。桌面 overlay 里另有一份
+`linux/desktops/gnome/overlay/etc/systemd/sleep.conf.d/piano.conf` 写着
+`MemorySleepMode=deep`，它会盖掉
+前面那份，与“s2idle 是唯一可用状态”的事实冲突，属于待清理的旧配置。
 
 ## 内核适配
 
 - 显示 PLL 保存恢复、双 DSI 关闭顺序和 PHY 运行时时钟由 `patches/linux/7.3/0224-EXTERNAL-drm-msm-dsi-bonded-piano.patch` 处理；熄屏/亮屏的 DCS 顺序另见显示唤醒说明。DPU 停止顺序由 `patches/linux/7.3/0229-EXTERNAL-drm-msm-dpu-video-stop-order.patch` 处理。
 - [PCIe 唤醒补丁](../../../patches/linux/7.3/0352-LOCAL-pcie-qcom-keep-retained-links-awake.patch)在唤醒链路上保留 PCIe 电源域，避免恢复后 Wi-Fi 的 PCI 配置不可读。
 - [SMP2P 睡眠通知](../../../patches/linux/7.3/0311-LOCAL-qcom-smp2p-sleepstate.patch)向原厂固件通知 AP 睡眠状态；它不能单独解决全部 ADSP 恢复问题。
-- Q6APM 修正 ADSP 重启时的全局对象生命周期。
-- FastRPC 处理睡眠时仍在等待的调用。
+- Q6APM 修正 ADSP 重启时的全局对象生命周期（`patches/linux/7.3/0020`–`0022`）。
+- FastRPC 在挂起时唤醒轮询等待者、排空在途调用（`0136`、`0137`）。
 
 RTC 闹钟唤醒已在本机实测：带 22 秒偏移的 `wakealarm` 到点唤醒，启动 ID 不变，
 唤醒后面板、网络和编解码器都恢复。短按电源唤醒与触摸唤醒还没有在本机逐项记录；

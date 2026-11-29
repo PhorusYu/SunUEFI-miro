@@ -2,9 +2,9 @@
 
 合体 BOOT 进入 UEFI 的白屏已定位在原厂 ClockDxe 的启动阶段：延后 CESTA/media 和
 DCD 启动初始化后，实机可以显示并操作 SimpleInit 菜单。下面保留定位方法与改动范围。
-定位过程的物理观察来自上游平板（Project-SunUEFI）：该设备与 miro 抽出的是同一份原厂
-`ClockDxe.efi`（下文给出的 SHA256），所以修正是按字节派生，miro 的产品构建
-使用同一份派生结果。
+定位过程的物理观察来自上游平板（Project-SunUEFI）：该设备抽出的原厂 `ClockDxe.efi`
+与仓库固定的 miro 副本是同一份二进制（`vendor/miro/` 与 `vendor/piano/` 记录的
+SHA256 都是下文给出的值），所以修正是按字节派生，miro 的产品构建使用同一份派生结果。
 
 miro 的帧缓冲沿用 ABL 留下的扫描缓冲：基址 `0xFC800000`、1440×3200、BGRA、
 没有行填充，与 `miroPkg` 的 GOP PCD 和早选择页绘制代码一致。
@@ -87,7 +87,8 @@ PLL 或寄存器操作。这些阶段编号来自上面那份原件上的对照�
 
 派生工具的输入固定为原厂 `ClockDxe.efi`，SHA256 为
 `f9e85aa758932b4366c55ec83b58e0176f58fba2944cc2fdd34875a46fdb769e`，
-来自本机原厂固件捕获。pin 不符、启动调用上下文变化或自动初始化指令
+来自仓库固定的原厂固件采集（`vendor/miro/manifest.json` 的 `native/ClockDxe.efi`）。
+pin 不符、启动调用上下文变化或自动初始化指令
 被替换时，派生直接拒绝，不会生成来路不明的驱动副本。
 
 ## 仍未解决
