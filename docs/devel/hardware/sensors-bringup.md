@@ -192,3 +192,32 @@ polkit.addRule(function(action, subject) {
 返回 `polkit\56result=yes`。
 
 规则生效后必须**重新登录**，当前会话里的 mutter 已经放弃，不会重新尝试。
+
+## 为什么"重新登录仍不生效"
+
+polkit 规则放行之后重新登录，授权错误消失了，但屏幕依然不转。区别在于：这一次
+**没有 claim 的日志**，说明 mutter 根本没去 claim。
+
+原因是查询时序换了一头：`gnome-shell` 在会话启动时只查一次 `HasAccelerometer`。
+`iio-sensor-proxy` 要等 `sensorspd` 把传感器逐个发布完才就绪，登录那一刻它可能
+还没起来，`HasAccelerometer` 仍是 false，mutter 于是整个会话都不订阅姿态。
+
+解法是让 `iio-sensor-proxy` 在登录之前就绪：启用它在 `multi-user.target` 启动，
+并排在 `adsprpcd-sensorspd.service`（含等待脚本）之后（`20-boot.conf`）。
+
+验证登录前它已就绪：
+
+```
+systemctl is-enabled iio-sensor-proxy   →  enabled
+gdbus ... HasAccelerometer             →  (true,)
+```
+
+## 整条链的五个环节
+
+| # | 症状 | 原因 | 修复 |
+| --- | --- | --- | --- |
+| 1 | 只有 `/dev/fastrpc-adsp-secure` | 设备树缺 `qcom,non-secure-domain` | 加该属性 |
+| 2 | 配置读不出 | `super` 里的动态分区 | loop + 偏移，导入 odm/vendor/persist |
+| 3 | `No accelerometer` | udev 缺 `ssc-accel` 标记 | `81-iio-sensor-proxy-ssc.rules` |
+| 4 | 姿态判成 `bottom-up` | 面板 Y 轴与常规相反 | 矩阵 `-1,0,0; 0,-1,0; 0,0,1` |
+| 5 | mutter 不订阅姿态 | polkit 在会话未 active 时拒绝 claim；且 iio 晚于登录就绪 | polkit 放行 + 开机自启 |
