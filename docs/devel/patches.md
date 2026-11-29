@@ -67,7 +67,7 @@ Linux 系列按已合入、邮件列表、外部项目和本地改动维护。�
 | GSD、GDM、Mutter | Debian sid 和 Nyarch 的实际 GNOME 51 版本 | 删除旧 GNOME 48／50 专用系列和重复补丁；保留不同产品实际使用的包版本，共享同一修复文件 |
 | UPower | 各发行版原生包 | 已包含键盘背光插拔处理，删除旧 1.90.9 回移和专用构建器，由 GSD 刷新标准背光对象 |
 | FFmpeg、传感器 | sid 原生配方，Arch 系按各自 ABI 构建 | 删除 FFmpeg 7 和 trixie-backports 专用来源；libssc 的向量接口只保留在有消费者的传感器系列中 |
-| 指纹传输 | 自包含 Linux TEE 对象调用 | 删除 MinkIPC／quic-teec 的链接依赖与适配补丁；UIO 及本地 libfprint 后端仍有消费者，限制见[指纹实现](hardware/led-ir-fingerprint.md#侧指纹) |
+| 指纹传输 | 自包含 Linux TEE 对象调用 | 删除 MinkIPC／quic-teec 的链接依赖与适配补丁；UIO 及本地 libfprint 后端仍有消费者，限制见指纹实现 |
 | 相机和旧笔解码 | 相机标准替代尚未形成；新内核不调用用户态笔解码 | 不删除仍承担视频、3A、固件初始化或离线对照的实现来换取更小 diff；删除条件以对应系列和[功能对照](hardware/camera-controls.md#现有服务与标准替代)为准 |
 
 运行 `./build.sh check --pattern test_check_patch_series.py` 检查这些规则，Build products 在选择构建目标前运行同一检查。

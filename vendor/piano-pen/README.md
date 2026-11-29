@@ -1,6 +1,5 @@
 # 小米焦点触控笔 Pro 原厂固件
 
-本页保留自 Project-SunUEFI，描述 Piano 的实现或开发工具，不表示 miro 已支持这些功能。未收录的历史文件已在正文标明；miro 的支持范围见[项目状态](../../docs/status.md)。
 
 `p81c/0.0.32/` 保存从 Android 原厂 OTA 缓存取得的完整 ZIP 和解包后的 IMG。两份文件已经核对一致；来源、版本和校验值记录在 `manifest.json`，校验文件为 `SHA256SUMS`。
 

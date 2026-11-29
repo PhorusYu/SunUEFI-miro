@@ -13,7 +13,7 @@
 
 Goodix 的设备访问和状态目录由 `piano-device-config` 的 fprintd 配置提供。
 升级会移除未经修改的镜像旧默认配置，保留管理员覆盖和已录入的指纹。
-仍需匹配的 libfprint、内核和指纹固件，见[侧指纹](../../docs/devel/hardware/led-ir-fingerprint.md#侧指纹)。
+仍需匹配的 libfprint、内核和指纹固件，见侧指纹。
 
 键盘背光走内核 LED 与 UPower 标准接口。`upower.service.d/20-piano-keyboard.conf` 让 UPower 等待键盘初始化，避免初次扫描漏掉背光节点；这份文件也由 Debian release 适配工具安装。服务和程序的具体来源见 [Linux 服务源码地图](../../docs/devel/linux/services.md)。
 

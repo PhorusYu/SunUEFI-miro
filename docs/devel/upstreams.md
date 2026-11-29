@@ -21,7 +21,7 @@ SunUEFI 不是从零重写所有东西。上游源码固定在 `upstream/` 的�
 
 Mesa 使用 [`config/mesa.json`](../../config/mesa.json) 固定的官方 27 开发提交，各发行版从同一份源码生成原生包。Adreno 830v1 的 drm/msm 芯片 ID `0xffff44050001` 已由上游 [MR43878](https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/43878) 合入，不再保留芯片 ID 和 D3D12 回移补丁，也不再引用外部 Mesa 包装仓库。开发提交没有发布签名，构建记录官方来源、固定提交及归档 SHA256；Debian 签名源码版本只用于取得发行版打包配方，不冒充所编译的 Mesa 版本。
 
-固定的官方提交尚未包含[显示缓冲高度修正](hardware/display-depth.md#分辨率与刷新率)，三个软件源共用同一份补丁。
+固定的官方提交尚未包含显示缓冲高度修正，三个软件源共用同一份补丁。
 
 Debian 软件通过 APT 安装，Nyarch 和 SteamOS 使用原生 pacman 包。Nyarch 从 Arch Linux ARM 和应用源码构建，不依赖旧版 ISO。SteamOS 是实验目标。Ubuntu、Deepin 等配置暂未纳入默认构建。
 

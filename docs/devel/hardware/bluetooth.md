@@ -1,6 +1,5 @@
 # Piano 蓝牙配置
 
-本页保留自 Project-SunUEFI，描述 Piano 的实现或开发工具，不表示 miro 已支持这些功能。未收录的历史文件已在正文标明；miro 的支持范围见[项目状态](../../status.md)。
 
 UEFI 启动时从原厂 `persist` 只读获取蓝牙地址，通过设备树的标准 `local-bd-address` 属性交给 Linux。HCI 核心与 QCA 驱动完成控制器配置，原版 BlueZ 可以直接使用，不需要项目的地址初始化程序。公共镜像和 ESP 不保存某台平板的 MAC，安装器不改写设备专属地址。
 

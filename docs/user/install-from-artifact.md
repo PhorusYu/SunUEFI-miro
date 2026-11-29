@@ -1,6 +1,5 @@
 # 安装指南
 
-本页保留自 Project-SunUEFI，描述 Piano 的实现或开发工具，不表示 miro 已支持这些功能。未收录的历史文件已在正文标明；miro 的支持范围见[项目状态](../status.md)。
 
 在平板上用 SunUEFI 引导助手安装 Linux：创建独立分区，写入启动镜像和系统镜像，再选择从 Linux 启动。不需要电脑，也不用填写序列号。第一次安装的简要路线见[快速上手](getting-started.md)。
 

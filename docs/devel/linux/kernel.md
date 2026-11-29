@@ -1,6 +1,5 @@
 # 内核来源与配置
 
-本页保留自 Project-SunUEFI，描述 Piano 的实现或开发工具，不表示 miro 已支持这些功能。未收录的历史文件已在正文标明；miro 的支持范围见[项目状态](../../status.md)。
 
 Debian GNOME、Debian KDE、Nyarch GNOME 和 SteamOS 共用同一套设备内核。
 默认构建使用稳定版 Linux 7.3.3，版本名为 `7.3.3-piano-sunuefi-cachy-optimize`。
@@ -55,7 +54,7 @@ Linux 基线为上游稳定版 `v7.3.3`。Piano 的公开硬件适配来自
 
 内屏低分辨率由 DPU 的 SSPP 缩放到 `3200×2136`，DSI、DSC 和面板
 继续使用相同刷新率的原生时序。支持的尺寸、刷新率和标准属性见
-[分辨率与刷新率](../hardware/display-depth.md#分辨率与刷新率)。
+分辨率与刷新率。
 
 KDE 中选择低分辨率后，将显示缩放设为 100%。桌面的逻辑尺寸与原生
 分辨率下的 200% 相同，但应用和合成器可以生成低分辨率缓冲区。

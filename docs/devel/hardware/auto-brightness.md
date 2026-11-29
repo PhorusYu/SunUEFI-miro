@@ -20,7 +20,7 @@ GNOME 电源管理器按 Piano 的环境光门限和相对亮度曲线调光，�
 | 300 lux | 123 nit |
 | 500 lux | 144 nit |
 
-背光使用 KTZ8866 指数电流映射。芯片的 [04b 数据手册](https://kinet-ic.com/uploads/web/KTZ8866/KTZ8866-04b.pdf)给出 `I ∝ 1.003040572^code`；设备两颗芯片的 `BL_CFG1=0x53`，其中 `BLED_MAP=0`，与该模式一致。原厂的普通亮度／高亮度区间和 `mi_bl_level_remap` 转换见[显示亮度说明](display-depth.md#hdr-亮度与背光)。
+背光使用 KTZ8866 指数电流映射。芯片的 [04b 数据手册](https://kinet-ic.com/uploads/web/KTZ8866/KTZ8866-04b.pdf)给出 `I ∝ 1.003040572^code`；设备两颗芯片的 `BL_CFG1=0x53`，其中 `BLED_MAP=0`，与该模式一致。原厂的普通亮度／高亮度区间和 `mi_bl_level_remap` 转换见显示亮度说明。
 
 ## 相对亮度映射
 

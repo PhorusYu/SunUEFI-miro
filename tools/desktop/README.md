@@ -1,6 +1,5 @@
 # Local desktop control
 
-本页保留自 Project-SunUEFI，描述 Piano 的实现或开发工具，不表示 miro 已支持这些功能。未收录的历史文件已在正文标明；miro 的支持范围见[项目状态](../../docs/status.md)。
 
 Run `piano_desktop_control.py` inside the guest as the active GNOME session user,
 with that session's `DBUS_SESSION_BUS_ADDRESS` and `XDG_RUNTIME_DIR`. It is a
@@ -75,7 +74,7 @@ standard Gamma change and restores the original ramps in `finally`. A failed
 software readback/restore returns status2. `piano_gcv2_report.py` reads previously
 captured DRM JSON and kernel text entirely offline. Neither a D-Bus reply nor a
 compositor screenshot establishes the panel's hardware color result; use the
-[GCv2 validation steps](../../docs/devel/hardware/gcv2-validation.md).
+GCv2 validation steps.
 
 The initial guest run on2026-10-08 captured a3200×2136 PNG with sRGB caps and a
 successful Stop reply. Input commands still require observing their effect;

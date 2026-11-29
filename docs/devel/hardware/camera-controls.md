@@ -398,4 +398,4 @@ piano-camera-ctl capture rear --flash --output photo.jpg
 
 libcamera v0.8.0 的通用 sensor 类只识别关联镜头，没有现成的 TFE 闪光拍照流程。未来接入仍须保留硬件超时、故障读回、取消和完整曝光覆盖条件，先完成标准 kernel 接口与 libcamera 控件设计，不能继续用项目 socket 冒充 libcamera 支持。现有闪光流程的源码不等于已经完成光学发光与曝光同步测量。
 
-隐私指示灯的驱动与 PWM 联动见[实现说明](camera-privacy-led.md)。它与拍照闪光灯用途不同。
+隐私指示灯的驱动与 PWM 联动见实现说明。它与拍照闪光灯用途不同。
