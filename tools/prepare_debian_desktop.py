@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Derive the Debian sid desktop recipe without altering the upstream tree."""
 from pathlib import Path
+import os
 import copy
 import json
 import shutil
@@ -144,6 +145,9 @@ def prepare(public, output, desktop):
     package_file.write_text('\n'.join(packages) + '\n')
     script = destination / 'scripts/build-rootfs.sh'
     text = sid_recipe(script.read_text())
+    mirror = os.environ.get('SUNUEFI_DEBIAN_MIRROR')
+    if mirror:
+        text = text.replace('https://deb.debian.org/debian', mirror.rstrip('/'))
     if desktop in ('gnome', 'kde'):
         # Install the distro's complete desktop, including recommended KCMs
         # and apps. Compiler and exact overlay transactions remain separate.

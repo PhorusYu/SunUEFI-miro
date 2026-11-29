@@ -33,7 +33,8 @@ from prepare_release_kernel import release_series
 
 ROOT = Path(__file__).resolve().parents[1]
 POLICY = ROOT / 'config/release.json'
-DEBIAN_MIRROR = 'https://deb.debian.org/debian'
+DEBIAN_MIRROR = os.environ.get('SUNUEFI_DEBIAN_MIRROR',
+                              'https://deb.debian.org/debian')
 REGDB_PATH = '/lib/firmware/regulatory.db'
 
 
@@ -369,8 +370,11 @@ def prepare_package_build_root(output, desktop, run):
 
     rootfs = output / 'rootfs'
     output.mkdir()
+    cache = ROOT / 'build/debootstrap-cache'
+    cache.mkdir(parents=True, exist_ok=True)
     run(['debootstrap', '--arch=arm64', '--variant=minbase', '--components=main',
          '--include=ca-certificates', '--force-check-sig', '--keyring=' + KEYRING,
+         '--cache-dir=' + str(cache),
          '--foreign', 'sid', rootfs, DEBIAN_MIRROR])
     run(['chroot', rootfs, '/debootstrap/debootstrap', '--second-stage'])
     put(rootfs, 'etc/apt/sources.list',

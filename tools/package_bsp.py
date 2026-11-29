@@ -344,9 +344,9 @@ def inspect(args):
 
 
 def power_profiles_payload():
-    paths = ('etc/tuned/piano-ppd.conf',
-             'usr/lib/systemd/system/tuned-ppd.service.d/50-piano-ppd.conf',
-             *(f'usr/lib/tuned/profiles/piano-{mode}/tuned.conf'
+    paths = ('etc/tuned/miro-ppd.conf',
+             'usr/lib/systemd/system/tuned-ppd.service.d/50-miro-ppd.conf',
+             *(f'usr/lib/tuned/profiles/miro-{mode}/tuned.conf'
                for mode in ('power-saver', 'balanced', 'performance')))
     rows = []
     for path in paths:
