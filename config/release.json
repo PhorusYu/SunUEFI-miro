@@ -96,8 +96,8 @@
     "source": "upstream/debian-piano-current",
     "commit": "a75f8c5d5fa099d65c171ac839c2e3bb6c63ec45",
     "suite": "sid",
-    "apt_policy": "mutable-recorded",
-    "snapshot": null,
+    "apt_policy": "snapshot-recorded",
+    "snapshot": "20261201T000000Z",
     "archive_signature_verification": "upstream debootstrap keyring and APT defaults; never disabled",
     "extra_packages": [
       "systemd-boot-efi",
@@ -191,7 +191,16 @@
         "de8eee82f8340f627ca7f5aa679656a200efb0fc341f6e0c5cd46795027db52f",
         "25665816b72648d0a3951ed09aa52b33a9d34ded00c2e9747c342011a6079953"
       ],
-      "stereo_matrix": [16384, 0, 16384, 0, 0, 16384, 0, 16384],
+      "stereo_matrix": [
+        16384,
+        0,
+        16384,
+        0,
+        0,
+        16384,
+        0,
+        16384
+      ],
       "sha256": "6bb72a83662b5ee383c9f4649f9f811003929f6de3a94bd10d9a7ce0e4efc8e6"
     }
   }

@@ -313,10 +313,27 @@ class ReleaseRootTests(unittest.TestCase):
             builder.apply_policy(self.rootfs, self.output, CONFIG)
         self.assertFalse((old / 'root-policy.json').exists())
 
-    def test_snapshot_claim_without_implemented_snapshot_runner_is_rejected(self):
-        config = copy.deepcopy(CONFIG); config['debian']['apt_policy'] = 'snapshot'; config['debian']['snapshot'] = 'unverified'
+    def test_snapshot_recorded_policy_pins_the_mirror(self):
+        config = copy.deepcopy(CONFIG)
+        config['debian']['apt_policy'] = 'snapshot-recorded'
+        config['debian']['snapshot'] = '20261201T000000Z'
+        self.assertEqual(builder.debian_mirror(config),
+                         'https://snapshot.debian.org/archive/debian/20261201T000000Z')
+
+    def test_snapshot_policy_requires_a_timestamp(self):
+        config = copy.deepcopy(CONFIG)
+        config['debian']['apt_policy'] = 'snapshot-recorded'
+        config['debian']['snapshot'] = None
         (self.root / 'config/release.json').write_text(json.dumps(config))
-        with self.assertRaisesRegex(ValueError, 'snapshot mode'):
+        with self.assertRaisesRegex(ValueError, 'requires debian.snapshot'):
+            self.planned()
+
+    def test_unknown_apt_policy_is_rejected(self):
+        config = copy.deepcopy(CONFIG)
+        config['debian']['apt_policy'] = 'snapshot'
+        config['debian']['snapshot'] = 'unverified'
+        (self.root / 'config/release.json').write_text(json.dumps(config))
+        with self.assertRaisesRegex(ValueError, 'Unsupported Debian APT policy'):
             self.planned()
 
     def test_retired_debian_suite_is_not_a_product_target(self):

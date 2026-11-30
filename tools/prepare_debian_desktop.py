@@ -124,10 +124,19 @@ def prepare(public, output, desktop):
     shutil.copy2(public / 'scripts/build-rootfs.sh', destination / 'scripts/build-rootfs.sh')
     source_rootfs = public / 'rootfs'
     excluded_paths = {Path('overlay') / path for path in packaged_overlay_paths() | RETIRED_OVERLAY}
+    # 电源档位由 piano-power-profiles 包提供；上游 overlay 若仍留 piano-* 的
+    # tuned 配置，按目录整体排除，避免与包里的 miro-* 同名冲突。
+    excluded_prefixes = (Path('overlay/etc/tuned'), Path('overlay/usr/lib/tuned'))
 
     def ignore_overlay(directory, names):
         relative = Path(directory).relative_to(source_rootfs)
-        return {name for name in names if relative / name in excluded_paths}
+        dropped = {name for name in names if relative / name in excluded_paths}
+        for name in names:
+            candidate = relative / name
+            if any(candidate == prefix or prefix in candidate.parents
+                   for prefix in excluded_prefixes):
+                dropped.add(name)
+        return dropped
 
     shutil.copytree(source_rootfs, destination / 'rootfs', symlinks=True, ignore=ignore_overlay)
     if desktop != 'gnome':
@@ -153,8 +162,25 @@ def prepare(public, output, desktop):
     script = destination / 'scripts/build-rootfs.sh'
     text = sid_recipe(script.read_text())
     mirror = os.environ.get('SUNUEFI_DEBIAN_MIRROR')
+    if not mirror:
+        # 优先使用 config/release.json 里固定的 snapshot 时间点，避免 sid 升级
+        # 让配方在 apt 阶段换掉包版本。
+        configured = json.loads((Path(__file__).resolve().parents[1] / 'config/release.json').read_text())
+        snapshot = configured['debian'].get('snapshot')
+        if snapshot:
+            mirror = 'https://snapshot.debian.org/archive/debian/' + snapshot
     if mirror:
         text = text.replace('https://deb.debian.org/debian', mirror.rstrip('/'))
+        if 'snapshot.debian.org' in mirror:
+            # 快照的 Release 会过期，按时间点取包时必须放宽有效期检查。
+            anchor = 'chroot "$ROOTFS" /debootstrap/debootstrap --second-stage'
+            if text.count(anchor) == 1:
+                text = text.replace(
+                anchor,
+                anchor + '\n'
+                'chroot "$ROOTFS" sh -ec \'mkdir -p /etc/apt/apt.conf.d && '
+                'printf "Acquire::Check-Valid-Until \\"false\\";\\nAcquire::Check-Date \\"false\\";\\n" '
+                '> /etc/apt/apt.conf.d/99snapshot\'', 1)
     if desktop in ('gnome', 'kde'):
         # Install the distro's complete desktop, including recommended KCMs
         # and apps. Compiler and exact overlay transactions remain separate.

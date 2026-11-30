@@ -2,6 +2,8 @@
 from pathlib import Path
 import sys
 import subprocess
+import json
+import pathlib
 import tempfile
 import unittest
 from unittest.mock import Mock
@@ -139,8 +141,14 @@ chroot "$ROOTFS" systemctl mask sleep.target suspend.target hibernate.target hyb
                 self.assertNotIn('trixie', text)
                 self.assertNotIn('MESA_DIR', text)
                 self.assertNotIn('obsolete-mesa-pin', text)
-                self.assertIn('deb https://deb.debian.org/debian sid main contrib', text)
-                self.assertIn('deb-src https://deb.debian.org/debian sid main contrib', text)
+                configured = json.loads(
+                    (pathlib.Path(desktop.__file__).resolve().parents[1] /
+                     'config/release.json').read_text())['debian']
+                snapshot = configured.get('snapshot')
+                mirror = (f'https://snapshot.debian.org/archive/debian/{snapshot}'
+                          if snapshot else 'https://deb.debian.org/debian')
+                self.assertIn(f'deb {mirror} sid main contrib', text)
+                self.assertIn(f'deb-src {mirror} sid main contrib', text)
                 policy = '--no-install-recommends' if name == 'denial' else '--install-recommends'
                 self.assertIn(f'apt-get install -y {policy} "${{PKGS[@]}}"', text)
                 subprocess.run(['bash', '-n', script], check=True)

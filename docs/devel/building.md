@@ -149,6 +149,14 @@ sudo ./build.sh ffmpeg --sysroot build/distros/release/rootfs
 
 Debian 覆盖包在由官方签名 sid 源引导的 ARM64 构建根中编译。各包按原生配方安装构建依赖和运行依赖。完整桌面、文字编辑器和 Chromium 由系统镜像阶段安装；这些应用的依赖不影响覆盖包构建。
 
+`config/release.json` 的 `debian.apt_policy` 为 `snapshot-recorded`、`debian.snapshot` 为
+`20261201T000000Z`，因此构建固定使用
+`https://snapshot.debian.org/archive/debian/20261201T000000Z`，而不是随时变化的 sid 镜像。
+快照的 Release 会过期，所以配方会在 chroot 里写入 `/etc/apt/apt.conf.d/99snapshot`
+关闭有效期检查；`debootstrap` 遇到偶发的单包下载失败会保留缓存重试三次。
+要换时间点，改 `debian.snapshot` 并确认 `patches/` 下各系列覆盖该时间点的包版本；
+临时改用其它镜像可以设 `SUNUEFI_DEBIAN_MIRROR`，它会同时作用于 debootstrap 和桌面配方。
+
 镜像检查同时核对已安装的包和桌面外壳的实际文件；GNOME 的桌面外壳由 `task-gnome-desktop` 带入，缺项即构建失败。
 
 每个目标使用独立的构建目录（`build/distros/release` 与 `build/distros/<目标>-piano`），不要把一份构建目录复制成另一个目标续建。

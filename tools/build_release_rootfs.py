@@ -33,8 +33,17 @@ from prepare_release_kernel import release_series
 
 ROOT = Path(__file__).resolve().parents[1]
 POLICY = ROOT / 'config/release.json'
+SNAPSHOT_BASE = 'https://snapshot.debian.org/archive/debian'
 DEBIAN_MIRROR = os.environ.get('SUNUEFI_DEBIAN_MIRROR',
                               'https://deb.debian.org/debian')
+
+
+def debian_mirror(config):
+    """固定到 snapshot.debian.org 的那一天，避免 sid 随时升级打断构建。"""
+    snapshot = config['debian'].get('snapshot')
+    if snapshot:
+        return SNAPSHOT_BASE + '/' + snapshot
+    return os.environ.get('SUNUEFI_DEBIAN_MIRROR', 'https://deb.debian.org/debian')
 REGDB_PATH = '/lib/firmware/regulatory.db'
 
 
@@ -89,8 +98,17 @@ def plan(kernel, source, output, runtime_dir=None, kernel_build=None,
     if desktop not in DESKTOPS:
         raise ValueError('Release desktop must be gnome, kde or denial')
     config['debian']['extra_packages'] = desktop_packages(config['debian']['extra_packages'], desktop)
-    if config['debian']['apt_policy'] != 'mutable-recorded' or config['debian']['snapshot'] is not None:
-        raise ValueError('Only signed mutable APT with recorded metadata is implemented; snapshot mode is not configured')
+    global DEBIAN_MIRROR
+    policy = config['debian']['apt_policy']
+    snapshot = config['debian'].get('snapshot')
+    if policy not in ('mutable-recorded', 'snapshot-recorded'):
+        raise ValueError('Unsupported Debian APT policy: ' + str(policy))
+    if policy == 'snapshot-recorded' and not snapshot:
+        raise ValueError('snapshot-recorded requires debian.snapshot')
+    if policy == 'mutable-recorded' and snapshot:
+        raise ValueError('debian.snapshot requires apt_policy snapshot-recorded')
+    DEBIAN_MIRROR = debian_mirror(config)
+    os.environ['SUNUEFI_DEBIAN_MIRROR'] = DEBIAN_MIRROR
     if config['debian']['suite'] != 'sid':
         raise ValueError('The Debian product builds only sid')
     kernel, source, output = [Path(p).resolve() for p in (kernel, source, output)]
@@ -372,14 +390,28 @@ def prepare_package_build_root(output, desktop, run):
     output.mkdir()
     cache = ROOT / 'build/debootstrap-cache'
     cache.mkdir(parents=True, exist_ok=True)
-    run(['debootstrap', '--arch=arm64', '--variant=minbase', '--components=main',
-         '--include=ca-certificates', '--force-check-sig', '--keyring=' + KEYRING,
-         '--cache-dir=' + str(cache),
-         '--foreign', 'sid', rootfs, DEBIAN_MIRROR])
+    # snapshot.debian.org 的每个请求都会 302 跳转，偶发单包下载失败；--cache-dir
+    # 保证重试有进展，因此失败时清空目标目录重试，最多三次。
+    bootstrap = ['debootstrap', '--arch=arm64', '--variant=minbase', '--components=main',
+                 '--include=ca-certificates', '--force-check-sig', '--keyring=' + KEYRING,
+                 '--cache-dir=' + str(cache),
+                 '--foreign', 'sid', rootfs, DEBIAN_MIRROR]
+    for attempt in range(1, 4):
+        if rootfs.exists():
+            shutil.rmtree(rootfs)
+        result = subprocess.run(bootstrap)
+        if result.returncode == 0:
+            break
+        if attempt == 3:
+            raise SystemExit('debootstrap failed after 3 attempts')
+        print(f'debootstrap attempt {attempt} failed; retrying', flush=True)
     run(['chroot', rootfs, '/debootstrap/debootstrap', '--second-stage'])
     put(rootfs, 'etc/apt/sources.list',
         f'deb [signed-by={KEYRING}] {DEBIAN_MIRROR} sid main contrib\n'
         f'deb-src [signed-by={KEYRING}] {DEBIAN_MIRROR} sid main contrib\n')
+    if config['debian'].get('snapshot'):
+        put(rootfs, 'etc/apt/apt.conf.d/99snapshot',
+            'Acquire::Check-Valid-Until "false";\nAcquire::Check-Date "false";\n')
     put(rootfs, 'usr/sbin/policy-rc.d', '#!/bin/sh\nexit 101\n')
     target(rootfs, 'usr/sbin/policy-rc.d').chmod(0o755)
     with build_devices(rootfs), build_resolver(rootfs):
