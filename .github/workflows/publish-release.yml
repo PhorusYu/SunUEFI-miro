@@ -76,6 +76,27 @@ jobs:
           test -n "$(ls -A assets)"
           ls -l assets
 
+      - name: Keep every asset under the 2 GiB Release limit
+        run: |
+          set -euo pipefail
+          # GitHub 单个 Release 资产上限 2147483648 字节；根镜像 2.3 GB，需要先压缩，
+          # 压缩后仍超限再切片。
+          limit=2000000000
+          for f in assets/*; do
+            [ -f "$f" ] || continue
+            size=$(stat -c%s "$f")
+            if [ "$size" -lt "$limit" ]; then continue; fi
+            echo "compressing $(basename "$f") ($size bytes)"
+            zstd -q -T0 -19 --rm "$f"
+            f="$f.zst"
+            size=$(stat -c%s "$f")
+            if [ "$size" -ge "$limit" ]; then
+              echo "splitting $(basename "$f") ($size bytes)"
+              split -b 1900M -d --numeric-suffixes=1 --additional-suffix=.part "$f" "$f."
+              rm -f "$f"
+            fi
+          done
+          ls -l assets
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
