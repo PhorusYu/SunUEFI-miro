@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "version": "1.6.12",
+  "targets": [
+    "debian-gnome",
+    "debian-kde",
+    "nyarch-gnome"
+  ],
+  "source": {
+    "url": "https://codeload.github.com/PipeWire/pipewire/tar.gz/refs/tags/1.6.12",
+    "sha256": "f3f70c4af173cc93d05070a9d412efe3ef5889bdf4ac32298e2c0d9ae1350559"
+  },
+  "debian_source": {
+    "url": "https://deb.debian.org/debian/pool/main/p/pipewire/pipewire_1.6.12.orig.tar.gz",
+    "sha256": "e6d93bbed347c5e341992cc1066b02fddd47965f9ccf121b52b718f2c31df0ad"
+  },
+  "patches": [
+    {
+      "file": "../1.6.9/0004-gst-retain-running-caps.patch",
+      "sha256": "964df3e181bbbc428a0462f643874a3c89127a28aa2a297165516b9c44c2038b"
+    },
+    {
+      "file": "../1.6.9/0006-gst-copy-memptr.patch",
+      "sha256": "0c3bd1d6cbf929c036e6829598219c843756dd58b13721a91aca0ce6e533c897"
+    },
+    {
+      "file": "../1.6.9/0013-gst-report-incompatible-capture-format.patch",
+      "sha256": "7e564fb33afefdf90df251526342d717f101737df838d260ce8273a332db4c09"
+    },
+    {
+      "file": "../1.6.9/0009-client-node-empty-params.patch",
+      "sha256": "feb6656afe05eef8b5503e241c10b7ea06c0df05dbbed5c41dab523e9503a7f1"
+    },
+    {
+      "file": "../1.6.9/0010-debian-v4l2-source-transition.patch",
+      "sha256": "e7743c849e168ec16492c8759835ed5d4ef14634c0245ea38cead19cf2b40ebb",
+      "targets": [
+        "debian-gnome",
+        "debian-kde"
+      ]
+    },
+    {
+      "file": "../1.6.9/0012-libcamera-apply-negotiated-framerate.patch",
+      "sha256": "f038abdf22fa9663b9fefdab75d45b81ca6e4d1eddb0983031e7f5a3869f3a6f"
+    },
+    {
+      "file": "../1.6.9/0014-libcamera-report-validated-format.patch",
+      "sha256": "889454a60dd38ddc65a7930bd64630217d6a8823fc05a983e58703a583c8341f"
+    },
+    {
+      "file": "../1.6.9/0015-libcamera-enumerate-formats-by-index.patch",
+      "sha256": "e2c5851b1d0ab0921a24b55f9029735bdfe6f0e97246cad72ba2b21e96370952"
+    }
+  ],
+  "notes": "1.6.12 于 2026-12-01 进入 sid。以下补丁在 1.6.12 上冲突，暂未纳入：0001-gst-fraction-range.patch、0002-gst-preferred-caps.patch、0003-gst-format-tests.patch、0005-gst-pool-lock-order.patch、0007-v4l2-copy-buffer-pool.patch、0011-libcamera-0.8-camera-location.patch。它们分别改 src/gst/gstpipewireformat.c、src/gst/gstpipewiresrc.c、spa/plugins/v4l2/v4l2-source.c 与 spa/plugins/libcamera/libcamera-device.cpp，涉及 GStreamer 格式协商、v4l2 缓冲池与 libcamera 0.8 兼容；miro 相机尚未出图，待逐个 rebase 后补回。其余 8 个补丁已在 1.6.12 源码上验证可应用。"
+}
