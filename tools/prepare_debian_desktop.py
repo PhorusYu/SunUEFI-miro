@@ -80,21 +80,13 @@ def sid_recipe(text):
     text = text[:start] + text[end:]
     text = text.replace('chroot "$ROOTFS" apt-get update',
                         'chroot "$ROOTFS" apt-get -o APT::Update::Error-Mode=any update')
-    # 桌面元包要建的 system user 超过 Debian 默认的 100-999 段；段满之后，任何
-    # 需要新建 system user 的包都会在 postinst 里失败（sane-utils 报
-    # "No UID/GID pair is available in the range"）。
-    # adduser.conf 来自 adduser 包，minbase 里没有，所以先装 adduser 再改配置。
-    widened = ("chroot \"$ROOTFS\" apt-get -o APT::Update::Error-Mode=any update\n"
-               "chroot \"$ROOTFS\" env DEBIAN_FRONTEND=noninteractive "
-               "apt-get install -y --no-install-recommends adduser\n"
-               "chroot \"$ROOTFS\" sed -i -e 's/^#\\?LAST_SYSTEM_UID=.*/LAST_SYSTEM_UID=1999/' "
-               "-e 's/^#\\?LAST_SYS_UID=.*/LAST_SYS_UID=1999/' /etc/adduser.conf\n"
-               "chroot \"$ROOTFS\" sed -i -e 's/^#\\?SYS_UID_MAX.*/SYS_UID_MAX 1999/' "
-               "/etc/login.defs")
-    anchor = 'chroot "$ROOTFS" apt-get -o APT::Update::Error-Mode=any update'
-    if text.count(anchor) < 1:
-        raise ValueError('Upstream Debian apt update step changed')
-    text = text.replace(anchor, widened, 1)
+    # 桌面元包要建的 system user 超过 Debian 默认的 100-999 段，段满后任何需要
+    # 新建 system user 的包都会在 postinst 里失败（sane-utils 报
+    # "No UID/GID pair is available in the range"）。adduser.conf 来自 adduser 包，
+    # minbase 里没有，所以先装 adduser 再改配置；同时预建 saned，不依赖分配逻辑。
+    sysuid = "\nchroot \"$ROOTFS\" apt-get -o APT::Update::Error-Mode=any update\nchroot \"$ROOTFS\" env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends adduser\nchroot \"$ROOTFS\" sh -ec '\n  f=/etc/adduser.conf\n  sed -i \"s/^#\\?FIRST_SYSTEM_UID=.*/FIRST_SYSTEM_UID=100/\" \"$f\"\n  sed -i \"s/^#\\?LAST_SYSTEM_UID=.*/LAST_SYSTEM_UID=1999/\" \"$f\"\n  sed -i \"s/^#\\?REUSE_IDS=.*/REUSE_IDS=yes/\" \"$f\"\n  grep -q \"^FIRST_SYSTEM_UID=\" \"$f\" || echo \"FIRST_SYSTEM_UID=100\" >> \"$f\"\n  grep -q \"^LAST_SYSTEM_UID=\" \"$f\" || echo \"LAST_SYSTEM_UID=1999\" >> \"$f\"\n  grep -q \"^REUSE_IDS=\" \"$f\" || echo \"REUSE_IDS=yes\" >> \"$f\"\n  sed -i \"s/^#\\?SYS_UID_MIN.*/SYS_UID_MIN 100/\" /etc/login.defs\n  sed -i \"s/^#\\?SYS_UID_MAX.*/SYS_UID_MAX 1999/\" /etc/login.defs\n  getent group saned >/dev/null || groupadd --system --gid 1900 saned || groupadd --system saned || true\n  getent passwd saned >/dev/null || useradd --system --uid 1900 --gid saned --home-dir /var/lib/saned --shell /usr/sbin/nologin saned || useradd --system --gid saned --home-dir /var/lib/saned --shell /usr/sbin/nologin saned || true\n  echo \"[sysuid] adduser.conf:\"; grep -E \"^(FIRST_SYSTEM_UID|LAST_SYSTEM_UID|REUSE_IDS)=\" \"$f\" || true\n  echo \"[sysuid] login.defs:\";   grep -E \"^SYS_UID_(MIN|MAX)\" /etc/login.defs || true\n  echo \"[sysuid] saned:\";        getent passwd saned || echo \"still missing\"\n'\n"
+    text = text.replace('chroot "$ROOTFS" apt-get -o APT::Update::Error-Mode=any update',
+                        sysuid.strip(), 1)
     text = text.replace(' -o Dir::Etc::sourceparts=- update',
                         ' -o Dir::Etc::sourceparts=- -o APT::Update::Error-Mode=any update')
     text = text.replace('SUITE=trixie ', 'SUITE=sid ')
