@@ -1081,12 +1081,27 @@ def execute(record):
             camera_archive, camera_record = camera.shared_package('debian')
             components, packages = overlay_packages.read_debian(Path(published), desktop)
             overlay_packages.check_topology_conflicts(rootfs, topology)
-            install_kernel(rootfs, 'debian', kernel, published=True)
+            # 本仓库没有对外发布软件源，覆盖包就在本次构建的产物目录里：
+            # 直接从这些 .deb 安装，不访问公网仓库，也不需要重新构建。
+            base = Path(published).parent
+            archives = {}
+            for filename, row in packages.items():
+                archive = base / filename
+                if not archive.is_file():
+                    raise ValueError('Missing overlay archive for this build: ' + filename)
+                if overlay_packages.sha(archive) != row['sha256']:
+                    raise ValueError('Overlay archive changed: ' + filename)
+                archives[filename] = (archive, row)
+            install_kernel(rootfs, 'debian', kernel)
             install_overlays(rootfs, run, {
-                **packages, bsp_archive.name: bsp, topology_archive.name: topology,
-                camera_archive.name: camera_record, power_archive.name: power,
-                keyboard_archive.name: keyboard, touch_archive.name: touch,
-            }, desktop=desktop, extra=cfg['debian']['extra_packages'], published=True)
+                **archives, bsp_archive.name: (bsp_archive, bsp),
+                topology_archive.name: (topology_archive, topology),
+                camera_archive.name: (camera_archive, camera_record),
+                power_archive.name: (power_archive, power),
+                keyboard_archive.name: (keyboard_archive, keyboard),
+                touch_archive.name: (touch_archive, touch),
+            }, desktop=desktop,
+                extra=(*cfg['debian']['extra_packages'], 'fprintd', 'libpam-fprintd'))
             archive = debian_archive(rootfs, desktop)
         else:
             camera_archive, camera_record = camera.ensure('debian')
