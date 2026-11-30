@@ -66,6 +66,20 @@
     },
     {
       "group": "common",
+      "path": "usr/lib/piano/pen-control.py",
+      "type": "file",
+      "mode": "0755",
+      "uid": 0,
+      "gid": 0,
+      "sha256": "1cdb4d11578615adfca0f3f9b092c80bad809e969ef9d591dd03112ba43283c5",
+      "source": "linux/bsp/common/usr/lib/piano/pen-control.py",
+      "source_sha256": "1cdb4d11578615adfca0f3f9b092c80bad809e969ef9d591dd03112ba43283c5",
+      "source_git_mode": "100755",
+      "license": "BSD-2-Clause-Patent",
+      "source_component": "Project SunUEFI"
+    },
+    {
+      "group": "common",
       "path": "usr/share/alsa/ucm2/Qualcomm/sm8750/Xiaomi-Pad-8-Pro/HiFi.conf",
       "type": "file",
       "mode": "0644",
@@ -123,6 +137,20 @@
       "source_git_mode": "100644",
       "license": "MIT",
       "transformation": "Install the system DMA heap rule with the device configuration"
+    },
+    {
+      "group": "common",
+      "path": "usr/lib/systemd/system/fprintd.service.d/10-piano-goodix.conf",
+      "type": "file",
+      "mode": "0644",
+      "uid": 0,
+      "gid": 0,
+      "sha256": "be5b439b5040f08ac2ed132dcf7179e2a2423b2357a11f8ffa3d04ad1190404b",
+      "source": "linux/bsp/common/usr/lib/systemd/system/fprintd.service.d/10-piano-goodix.conf",
+      "source_sha256": "be5b439b5040f08ac2ed132dcf7179e2a2423b2357a11f8ffa3d04ad1190404b",
+      "source_git_mode": "100644",
+      "license": "MIT",
+      "source_component": "Project SunUEFI"
     },
     {
       "group": "camera",
@@ -222,6 +250,48 @@
     },
     {
       "group": "common",
+      "path": "usr/share/piano/pen/p81c-radio.json",
+      "type": "file",
+      "mode": "0644",
+      "uid": 0,
+      "gid": 0,
+      "sha256": "e224f9402bfa96e39ebd9cbe12b571afa0c36ac1545a5e11bd73ce3a97e2acfc",
+      "source": "linux/bsp/common/usr/share/piano/pen/p81c-radio.json",
+      "source_component": "Project SunUEFI",
+      "source_sha256": "e224f9402bfa96e39ebd9cbe12b571afa0c36ac1545a5e11bd73ce3a97e2acfc",
+      "source_git_mode": "100644",
+      "license": "BSD-2-Clause-Patent"
+    },
+    {
+      "group": "common",
+      "path": "usr/share/piano/pen/calibration/piano-boe.ini",
+      "type": "file",
+      "mode": "0644",
+      "uid": 0,
+      "gid": 0,
+      "sha256": "108dd0178b0ac53d7acabec82c5644eaeade15c753bb70d3a3095ba2c14668b1",
+      "source": "linux/bsp/common/usr/share/piano/pen/calibration/piano-boe.ini",
+      "source_component": "Project SunUEFI numeric calibration facts",
+      "source_sha256": "108dd0178b0ac53d7acabec82c5644eaeade15c753bb70d3a3095ba2c14668b1",
+      "source_git_mode": "100644",
+      "license": "MIT"
+    },
+    {
+      "group": "common",
+      "path": "usr/share/piano/pen/calibration/piano-csot.ini",
+      "type": "file",
+      "mode": "0644",
+      "uid": 0,
+      "gid": 0,
+      "sha256": "3bc3af94ae05c21531b711ffafedc91c250e07e54c475c6a127ff98e85ed8524",
+      "source": "linux/bsp/common/usr/share/piano/pen/calibration/piano-csot.ini",
+      "source_component": "Project SunUEFI numeric calibration facts",
+      "source_sha256": "3bc3af94ae05c21531b711ffafedc91c250e07e54c475c6a127ff98e85ed8524",
+      "source_git_mode": "100644",
+      "license": "MIT"
+    },
+    {
+      "group": "common",
       "path": "usr/lib/piano/usb-network",
       "type": "file",
       "mode": "0755",
@@ -261,6 +331,20 @@
       "license": "MIT",
       "sha256": "261a13bc05d2d21b2d1bb346a388f947f802c62e1134e401b0cfe8fe75615819",
       "source_sha256": "261a13bc05d2d21b2d1bb346a388f947f802c62e1134e401b0cfe8fe75615819"
+    },
+    {
+      "group": "common",
+      "path": "etc/udev/rules.d/79-piano-pen-touch-group.rules",
+      "type": "file",
+      "mode": "0644",
+      "uid": 0,
+      "gid": 0,
+      "source": "linux/bsp/common/etc/udev/rules.d/79-piano-pen-touch-group.rules",
+      "source_component": "Project SunUEFI",
+      "source_git_mode": "100644",
+      "license": "MIT",
+      "sha256": "13001fcc77d4a1823b7c43e93f808e8294527636f50fc15d4876fa95f8816664",
+      "source_sha256": "13001fcc77d4a1823b7c43e93f808e8294527636f50fc15d4876fa95f8816664"
     },
     {
       "group": "common",
@@ -317,6 +401,34 @@
       "license": "MIT",
       "sha256": "434ad6607f2965b17243536eeb37b1f8becd6b1ed457dcccbdb46101de2d5eba",
       "source_sha256": "434ad6607f2965b17243536eeb37b1f8becd6b1ed457dcccbdb46101de2d5eba"
+    },
+    {
+      "group": "common",
+      "path": "usr/lib/firmware/novatek/piano-boe-pen.ini",
+      "type": "symlink",
+      "mode": "0777",
+      "uid": 0,
+      "gid": 0,
+      "sha256": "3322ee6e7b6d103cc4c63dae919a1890d3d38a359429ddbc7c25ad76c59f5865",
+      "source": "linux/bsp/common/usr/lib/firmware/novatek/piano-boe-pen.ini",
+      "source_component": "Project SunUEFI numeric calibration facts",
+      "source_sha256": "3322ee6e7b6d103cc4c63dae919a1890d3d38a359429ddbc7c25ad76c59f5865",
+      "source_git_mode": "120000",
+      "license": "MIT"
+    },
+    {
+      "group": "common",
+      "path": "usr/lib/firmware/novatek/piano-csot-pen.ini",
+      "type": "symlink",
+      "mode": "0777",
+      "uid": 0,
+      "gid": 0,
+      "sha256": "8d157cd6d2d1856246f78ed48a9d46fee0f4c3a38bee95b9fc7faf583f3e6af1",
+      "source": "linux/bsp/common/usr/lib/firmware/novatek/piano-csot-pen.ini",
+      "source_component": "Project SunUEFI numeric calibration facts",
+      "source_sha256": "8d157cd6d2d1856246f78ed48a9d46fee0f4c3a38bee95b9fc7faf583f3e6af1",
+      "source_git_mode": "120000",
+      "license": "MIT"
     }
   ],
   "excluded": [

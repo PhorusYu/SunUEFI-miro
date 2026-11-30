@@ -49,7 +49,7 @@ class BspPackageTests(unittest.TestCase):
         self.assertIn('etc/wireplumber/wireplumber.conf.d/50-piano-audio.conf', report['payload_files'])
         self.assertNotIn('etc/wireplumber/wireplumber.conf.d/50-piano-camera.conf', report['payload_files'])
         self.assertIn(DMA_HEAP_RULE, report['payload_files'])
-        self.assertNotIn(FPRINTD_DROP_IN, report['payload_files'])
+        self.assertIn(FPRINTD_DROP_IN, report['payload_files'])
         self.assertNotIn(bsp.OLD_FPRINTD_DROP_IN, report['payload_files'])
         self.assertNotIn('etc/udev/rules.d/70-piano-camera.rules', report['payload_files'])
         row=report['payload_files']['etc/modules-load.d/piano-bluetooth.conf']
@@ -64,7 +64,29 @@ class BspPackageTests(unittest.TestCase):
         self.assertEqual(report['target']['suite'], 'user-selected-suite')
         self.assertFalse(report['dependency_resolution_tested'])
 
+    def test_pen_calibration_uses_standard_firmware_paths_without_duplicate_tables(self):
+        report = bsp.build(self.args())
+        for panel in ('boe', 'csot'):
+            name = f'usr/lib/firmware/novatek/piano-{panel}-pen.ini'
+            row = report['payload_files'][name]
+            self.assertEqual(row['type'], 'symlink')
+            link = bsp.BSP / 'common' / name
+            original = bsp.BSP / 'common/usr/share/piano/pen/calibration' / f'piano-{panel}.ini'
+            self.assertEqual(link.resolve(), original.resolve())
+            self.assertEqual(link.read_bytes(), original.read_bytes())
 
+    def test_pen_service_executes_a_file_in_the_same_package_without_a_device(self):
+        out = self.base / 'stage'
+        bsp.build(self.args('stage', '--output', str(out)))
+        tree = out / 'payload'
+        unit = tree / 'usr/lib/systemd/system/piano-touch.service'
+        command = next(line.removeprefix('ExecStart=').split()
+                       for line in unit.read_text().splitlines() if line.startswith('ExecStart='))
+        self.assertEqual(command[1:], ['--follow'])
+        executable = tree / command[0].lstrip('/')
+        self.assertTrue(executable.is_file())
+        self.assertEqual(executable.stat().st_mode & 0o777, 0o755)
+        self.assertIn('--follow', subprocess.check_output([executable, '--help'], text=True))
 
     def test_payload_tamper_refused_before_stage(self):
         copied = self.base / 'bsp'
@@ -151,6 +173,7 @@ class BspPackageTests(unittest.TestCase):
             for member in archive:
                 self.assertEqual((member.uid, member.gid, member.mtime), (0, 0, 0))
             self.assertEqual(archive.getmember('./' + DMA_HEAP_RULE).mode, 0o644)
+            self.assertEqual(archive.getmember('./' + FPRINTD_DROP_IN).mode, 0o644)
             member = archive.getmember('./usr/share/alsa/ucm2/conf.d/sm8750/Xiaomi Pad 8 Pro.conf')
             self.assertTrue(member.issym())
             self.assertEqual(member.linkname, '../../Qualcomm/sm8750/Xiaomi-Pad-8-Pro/Xiaomi-Pad-8-Pro.conf')
@@ -188,9 +211,13 @@ class BspPackageTests(unittest.TestCase):
             for member in archive:
                 self.assertEqual((member.uid, member.gid), (0, 0))
             self.assertIn('./etc/modprobe.d/piano.conf', archive.getnames())
-            self.assertNotIn('./usr/lib/piano/pen-control.py', archive.getnames())
+            self.assertIn('./usr/lib/piano/pen-control.py', archive.getnames())
             self.assertEqual(archive.getmember('./' + DMA_HEAP_RULE).mode, 0o644)
-            self.assertNotIn('./' + FPRINTD_DROP_IN, archive.getnames())
+            drop_in = archive.extractfile('./' + FPRINTD_DROP_IN).read()
+            self.assertEqual(set(drop_in.splitlines()), {
+                b'[Service]', b'StateDirectory=piano-goodix', b'StateDirectoryMode=0700',
+                b'DeviceAllow=char-uio rw', b'DeviceAllow=char-tee rw', b'DeviceAllow=char-bsg rw',
+            })
             self.assertNotIn('./' + bsp.OLD_FPRINTD_DROP_IN, archive.getnames())
         control = self.base / 'control'
         subprocess.run(['dpkg-deb', '--control', artifact, control], check=True)
