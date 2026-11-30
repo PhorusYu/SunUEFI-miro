@@ -114,8 +114,10 @@ jobs:
                     --initramfs "$root/initramfs/initramfs.cpio.gz" --root-size-mib 16384
                   ;;
                 debian-gnome|debian-kde|debian-denial)
+                  # 本仓库没有对外发布软件源（也没有 R2/签名密钥），走完全离线的
+                  # 本地装配路径：内核与覆盖包都用本次构建的产物，不从公网拉取。
                   ./build.sh release-rootfs --desktop "${SUNUEFI_BUILD_TARGET#debian-}" \
-                    --published-packages "$packages" "${denial[@]}"
+                    "${denial[@]}"
                   ./build.sh package --root-size-mib 8192
                   ;;
               esac
