@@ -1,0 +1,86 @@
+name: Publish release
+
+# 在 GitHub 内部把一次成功构建的产物发布成 Release：
+# 产物下载与上传都走内网，不需要经过维护者机器，也不需要 R2 之类的对象存储。
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 发布标签，例如 v0.1.0
+        required: true
+      run_id:
+        description: Build products 的运行 ID
+        required: true
+      title:
+        description: 发布标题（默认 SunUEFI-miro <tag>）
+        required: false
+        default: ''
+      notes:
+        description: 发布说明文件路径
+        required: false
+        default: docs/release-notes/v0.1.0.md
+      prerelease:
+        description: 标记为预发布
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: false
+          persist-credentials: false
+
+      - name: Download the build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: downloads
+
+      - name: Select the files to publish
+        run: |
+          set -euo pipefail
+          mkdir -p assets
+          # 只发布镜像与模块，日志不上传。
+          find downloads -type f \
+            \( -name '*.img' -o -name 'SunUEFI-Miro-*.zip' \) \
+            -not -name 'logs-*' -print -exec cp -v {} assets/ \;
+          test -n "$(ls -A assets)"
+          ls -l assets
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          TITLE: ${{ inputs.title }}
+          NOTES: ${{ inputs.notes }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          set -euo pipefail
+          title=${TITLE:-"SunUEFI-miro $TAG"}
+          flags=(--title "$title" --target "$GITHUB_SHA")
+          if [ "$PRERELEASE" = 'true' ]; then flags+=(--prerelease); fi
+          if [ -f "$NOTES" ]; then flags+=(--notes-file "$NOTES")
+          else flags+=(--notes "构建来源：运行 ${{ inputs.run_id }}"); fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "release $TAG already exists; uploading assets to it"
+          else
+            gh release create "$TAG" "${flags[@]}"
+          fi
+
+      - name: Upload the assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" assets/* --clobber
+          gh release view "$TAG" --json assets --jq '.assets[] | "\(.name)\t\(.size)"'
