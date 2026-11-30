@@ -3,6 +3,26 @@ name: Publish release
 # 在 GitHub 内部把一次成功构建的产物发布成 Release：
 # 产物下载与上传都走内网，不需要经过维护者机器，也不需要 R2 之类的对象存储。
 on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+      run_id:
+        required: true
+        type: string
+      title:
+        required: false
+        type: string
+        default: ''
+      notes:
+        required: false
+        type: string
+        default: docs/release-notes/v0.1.0.md
+      prerelease:
+        required: false
+        type: string
+        default: 'true'
   workflow_dispatch:
     inputs:
       tag:
