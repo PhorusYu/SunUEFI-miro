@@ -313,6 +313,15 @@ class ReleaseRootTests(unittest.TestCase):
             builder.apply_policy(self.rootfs, self.output, CONFIG)
         self.assertFalse((old / 'root-policy.json').exists())
 
+    def test_snapshot_mirror_writes_the_apt_conf_override(self):
+        conf = builder.snapshot_apt_conf(
+            'https://snapshot.debian.org/archive/debian/20261201T000000Z')
+        self.assertIn('Acquire::Check-Valid-Until "false"', conf)
+        self.assertIn('Acquire::Check-Date "false"', conf)
+
+    def test_mutable_mirror_does_not_write_the_apt_conf_override(self):
+        self.assertIsNone(builder.snapshot_apt_conf('https://deb.debian.org/debian'))
+
     def test_snapshot_recorded_policy_pins_the_mirror(self):
         config = copy.deepcopy(CONFIG)
         config['debian']['apt_policy'] = 'snapshot-recorded'

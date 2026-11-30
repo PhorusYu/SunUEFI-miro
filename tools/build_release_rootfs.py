@@ -38,6 +38,14 @@ DEBIAN_MIRROR = os.environ.get('SUNUEFI_DEBIAN_MIRROR',
                               'https://deb.debian.org/debian')
 
 
+def snapshot_apt_conf(mirror):
+    """快照的 Release 会过期；按时间点取包时要放宽有效期检查，其它镜像不动。"""
+    if 'snapshot.debian.org' not in mirror:
+        return None
+    return ('Acquire::Check-Valid-Until "false";\n'
+            'Acquire::Check-Date "false";\n')
+
+
 def debian_mirror(config):
     """固定到 snapshot.debian.org 的那一天，避免 sid 随时升级打断构建。"""
     snapshot = config['debian'].get('snapshot')
@@ -409,9 +417,9 @@ def prepare_package_build_root(output, desktop, run):
     put(rootfs, 'etc/apt/sources.list',
         f'deb [signed-by={KEYRING}] {DEBIAN_MIRROR} sid main contrib\n'
         f'deb-src [signed-by={KEYRING}] {DEBIAN_MIRROR} sid main contrib\n')
-    if config['debian'].get('snapshot'):
-        put(rootfs, 'etc/apt/apt.conf.d/99snapshot',
-            'Acquire::Check-Valid-Until "false";\nAcquire::Check-Date "false";\n')
+    snapshot_conf = snapshot_apt_conf(DEBIAN_MIRROR)
+    if snapshot_conf:
+        put(rootfs, 'etc/apt/apt.conf.d/99snapshot', snapshot_conf)
     put(rootfs, 'usr/sbin/policy-rc.d', '#!/bin/sh\nexit 101\n')
     target(rootfs, 'usr/sbin/policy-rc.d').chmod(0o755)
     with build_devices(rootfs), build_resolver(rootfs):
