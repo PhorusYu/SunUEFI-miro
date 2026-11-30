@@ -82,16 +82,19 @@ def sid_recipe(text):
                         'chroot "$ROOTFS" apt-get -o APT::Update::Error-Mode=any update')
     # 桌面元包要建的 system user 超过 Debian 默认的 100-999 段；段满之后，任何
     # 需要新建 system user 的包都会在 postinst 里失败（sane-utils 报
-    # "No UID/GID pair is available in the range"）。安装前把范围放宽。
-    widened = ('chroot "$ROOTFS" sed -i -e "s/^#\\?LAST_SYSTEM_UID=.*/LAST_SYSTEM_UID=1999/"'
-               ' -e "s/^#\\?LAST_SYS_UID=.*/LAST_SYS_UID=1999/" /etc/adduser.conf\n'
-               'chroot "$ROOTFS" sed -i -e "s/^#\\?SYS_UID_MAX.*/SYS_UID_MAX 1999/"'
-               ' -e "s/^#\\?LAST_SYS_UID.*/LAST_SYS_UID 1999/" /etc/login.defs\n'
-               'chroot "$ROOTFS" apt-get -o APT::Update::Error-Mode=any update')
-    if text.count('chroot "$ROOTFS" apt-get -o APT::Update::Error-Mode=any update') < 1:
+    # "No UID/GID pair is available in the range"）。
+    # adduser.conf 来自 adduser 包，minbase 里没有，所以先装 adduser 再改配置。
+    widened = ("chroot \"$ROOTFS\" apt-get -o APT::Update::Error-Mode=any update\n"
+               "chroot \"$ROOTFS\" env DEBIAN_FRONTEND=noninteractive "
+               "apt-get install -y --no-install-recommends adduser\n"
+               "chroot \"$ROOTFS\" sed -i -e 's/^#\\?LAST_SYSTEM_UID=.*/LAST_SYSTEM_UID=1999/' "
+               "-e 's/^#\\?LAST_SYS_UID=.*/LAST_SYS_UID=1999/' /etc/adduser.conf\n"
+               "chroot \"$ROOTFS\" sed -i -e 's/^#\\?SYS_UID_MAX.*/SYS_UID_MAX 1999/' "
+               "/etc/login.defs")
+    anchor = 'chroot "$ROOTFS" apt-get -o APT::Update::Error-Mode=any update'
+    if text.count(anchor) < 1:
         raise ValueError('Upstream Debian apt update step changed')
-    text = text.replace('chroot "$ROOTFS" apt-get -o APT::Update::Error-Mode=any update',
-                        widened, 1)
+    text = text.replace(anchor, widened, 1)
     text = text.replace(' -o Dir::Etc::sourceparts=- update',
                         ' -o Dir::Etc::sourceparts=- -o APT::Update::Error-Mode=any update')
     text = text.replace('SUITE=trixie ', 'SUITE=sid ')
