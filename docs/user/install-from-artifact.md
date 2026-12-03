@@ -1,12 +1,12 @@
 # 安装指南
 
 > [!IMPORTANT]
-> 本项目尚未发布首个版本，也没有在 miro 实机上完整走过"下载 → 助手安装 → 首次开机"这条链路。
-> 本页写的是设计流程，除明确标注"实机验证"的部分外都还需要验证。
+> [v0.1.0](https://github.com/PhorusYu/SunUEFI-miro/releases/tag/v0.1.0) 是实验性预发布版。miro 实机尚未完整验证「下载 → 助手安装 → 首次开机」的流程。
+> 除明确标注「实机验证」的部分外，本页所述步骤仍需验证。
 
 
 
-在手机上用 SunUEFI 引导助手安装 Linux：创建独立分区，写入启动镜像和系统镜像，再选择从 Linux 启动。安装过程不需要电脑，也不用填写序列号。这是目前创建独立分区的唯一途径，但整条链路还没有在 miro 上走通；第一次安装的简要路线见[快速上手](getting-started.md)。
+在手机上用 SunUEFI 引导助手安装 Linux：创建独立分区，写入启动镜像和系统镜像，再选择从 Linux 启动。镜像解压后，助手安装不需要电脑，也不用填写序列号。这是目前创建独立分区的唯一途径，但整条链路还没有在 miro 上走通；第一次安装的简要路线见[快速上手](getting-started.md)。
 
 ## 准备
 
@@ -14,18 +14,22 @@
 
 ### 下载
 
-本项目尚未发布任何版本，GitHub Releases 里没有可用包，也没有对外软件源，现在只能自己构建，步骤见[构建手册](../devel/building.md)。
+从 [v0.1.0 Release](https://github.com/PhorusYu/SunUEFI-miro/releases/tag/v0.1.0) 的 Assets 下载以下文件。也可以按[构建手册](../devel/building.md)自行构建。
 
-| 需要的文件 | 产物位置 | 用途 |
-| --- | --- | --- |
-| `SunUEFI-Miro-版本.zip` | `./build.sh module` 写入 `artifacts/android/` | 引导助手模块 |
-| `esp.img`（稀疏） | `./build.sh package` 之后由 `python3 tools/package_sparse_images.py --bundle artifacts/release --output artifacts/fastboot-sparse` 生成 | 启动镜像（ESP，即 EFI 系统分区） |
-| `root.ext4.img`（稀疏） | 同上，系统镜像取 `debian-gnome` 构建目标 | 系统镜像（root，即根文件系统） |
-| `MiroUEFI-product.img` | `./build.sh uefi --target miro` 写入 `artifacts/product/` | 只用于[临时启动](temporary-boot.md)，安装时不需要 |
+| 文件 | 用途 |
+| --- | --- |
+| `SunUEFI-Miro-1.0.0.zip` | 引导助手模块 |
+| `esp.sparse.img` | 启动镜像（EFI 系统分区） |
+| `root-debian-gnome.sparse.img.zst` | Debian GNOME 系统镜像，使用前先解压 |
+| `SunUEFI-UEFI-Fastboot.img` | 仅用于[临时启动](temporary-boot.md)，助手安装不需要 |
 
-CI 会把稀疏镜像改名成 `esp.sparse.img` 和 `root-<构建目标>.sparse.img` 再上传，本地构建沿用 `esp.img`、`root.ext4.img`。助手按内容识别稀疏镜像，文件名不受限制，也不需要先在电脑上转换。
+在有 `zstd` 的环境（例如 Android 上的 Termux 或电脑）中解压根系统镜像：
 
-把模块 ZIP 和两个镜像文件保存在手机上。模块 ZIP 不要解压，镜像文件放在任意位置，之后在助手里用文件选择器选取。
+```sh
+zstd -d root-debian-gnome.sparse.img.zst
+```
+
+把模块 ZIP、`esp.sparse.img` 和解压得到的 `root-debian-gnome.sparse.img` 放到手机上。不要解压模块 ZIP，也不要把 `.zst` 文件直接交给助手。助手按内容识别稀疏镜像；自行构建得到的 `esp.img` 和 `root.ext4.img` 无需转换。
 
 ## 1. 安装引导助手
 
