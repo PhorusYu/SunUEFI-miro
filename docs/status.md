@@ -35,7 +35,7 @@ Resources 的 GPU 项为 N/A 的原因（2026-11-28 实机核对）：`/sys/clas
 
 迭代方式：Resources 可以在手机上原生编译（约 50 秒，对比 WSL+qemu 的 25–30 分钟），使用 `tools/desktop/build_resources_on_device.sh`；该脚本补齐 meson 才会注入的编译期常量（`LIBEXECDIR` 必须指向 `/usr/libexec/resources`，`RESOURCES_FILE` 指向已安装的 gresource，否则启动会 panic 成空白窗口）。正式发布包仍由 WSL 的可复现流水线产出。
 
-UEFI 构建对照（2026-11-28 实测）：优化 RELEASE 镜像用 `fastboot boot` 临时启动时报 `Synchronous Exception`，未进桌面；同源码仅把 SimpleInit 改为 NOOPT 的镜像（放在仓库外的临时目录 `outputs/miro-uefi-noopt/`，仓库里没有 `outputs/` 目录，文件大小 28,901,376 字节与 SHA256 `f8eb8fc82920705541d9acf9687957d3bee14230ac1ab78152284fa5b4ecd82f` 未入库，未验证）发送 0.9 秒、12 秒进入 Linux，本次启动显示报错为 0。因此该崩溃属于优化暴露的问题，不是源码逻辑或硬件故障；NOOPT 镜像可作为兜底，但只用于 `fastboot boot` 临时启动，没有写入 `boot_a`，miro 上也没有已发布的安装镜像可供改动。同一 NOOPT 镜像下 GUI 详情的帧率读数仍为 0–1 fps，说明帧率问题是 GUI pump/渲染实现本身而非优化等级；实机评估为"勉强可接受"，暂不作为缺陷跟踪。
+UEFI 构建对照（2026-11-28 实测）：优化 RELEASE 镜像用 `fastboot boot` 临时启动时报 `Synchronous Exception`，未进桌面；同源码仅把 SimpleInit 改为 NOOPT 的镜像（放在仓库外的临时目录 `outputs/miro-uefi-noopt/`，仓库里没有 `outputs/` 目录，文件大小 28,901,376 字节与 SHA256 `f8eb8fc82920705541d9acf9687957d3bee14230ac1ab78152284fa5b4ecd82f` 未入库，未验证）发送 0.9 秒、12 秒进入 Linux，本次启动显示报错为 0。因此该崩溃属于优化暴露的问题，不是源码逻辑或硬件故障；NOOPT 镜像可作为兜底，但只用于 `fastboot boot` 临时启动，没有写入 `boot_a`，当时还没有已发布的安装镜像。同一 NOOPT 镜像下 GUI 详情的帧率读数仍为 0–1 fps，说明帧率问题是 GUI pump/渲染实现本身而非优化等级；实机评估为"勉强可接受"，暂不作为缺陷跟踪。
 
 扬声器与麦克风已完成完整内核构建、真机重启、左右声道播放和双通道录音检查。音频通过内核 ALSA、UCM2 与 PipeWire 接入桌面，构建方法见[音频拓扑](devel/building.md#miro-音频拓扑)，来源和许可见[第三方清单](../THIRD_PARTY.md#miro-音频)。
 
@@ -43,7 +43,7 @@ UEFI 构建对照（2026-11-28 实测）：优化 RELEASE 镜像用 `fastboot bo
 
 ## 发布状态
 
-- 还没有发布任何版本，没有在 miro 上完整走过“下载 → 引导助手安装 → 首次开机”。
+- [v0.1.0](https://github.com/PhorusYu/SunUEFI-miro/releases/tag/v0.1.0) 已发布为实验性预发布版。目前还没有在 miro 上完整走过“下载 → 引导助手安装 → 首次开机”。
 - 安装器不可用：`tools/install_piano.py` 按 `ro.product.device == 'piano'` 校验，在 miro 上被拒绝。
 - 没有对外软件源：`tools/package/boot.py` 的 `PUBLIC_REPOSITORY_URL`（`https://sunuefi-repo.okassets.uk`）会被 `piano-boot-config` 写进系统配置，但该地址没有内容（实测 404）；`tools/repo/publish.py` 是上游基础设施，不是已上线的源。
 - 随发布提供的只有 Debian sid + GNOME Wayland；`debian-kde`、`debian-denial`、`nyarch-gnome`、`arch-denial`、`steamos` 只是 CI 的构建目标，没有在 miro 上验证。

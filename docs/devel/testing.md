@@ -49,7 +49,7 @@
 目前只有 Debian sid + GNOME 在 miro 上验证过；`debian-kde`、`debian-denial`、
 `nyarch-gnome`、`arch-denial`、`steamos` 只是 CI 的构建目标，没有在 miro 上验证，
 不随发布提供，因此下表的结论只对 Debian sid + GNOME 成立。用完整产品镜像首次启动
-来验证“下载 → 安装 → 首次开机”这条流程也还没有做：项目尚未发布版本，安装器
+来验证“下载 → 安装 → 首次开机”这条流程也还没有做：命令行安装器
 `tools/install_piano.py` 按 `ro.product.device == 'piano'` 校验，在 miro 上被拒绝。
 
 | 链路 | 检查与操作 | 必须满足的结果 |

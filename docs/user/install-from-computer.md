@@ -1,7 +1,7 @@
 # 从电脑刷写镜像
 
 > [!IMPORTANT]
-> 本项目尚未发布首个版本，也没有在 miro 实机上完整走过"下载 → 助手安装 → 首次开机"这条链路。
+> [v0.1.0](https://github.com/PhorusYu/SunUEFI-miro/releases/tag/v0.1.0) 是实验性预发布版，目前还没有在 miro 实机上完整走过"下载 → 助手安装 → 首次开机"这条链路。
 > 本页写的是设计流程，除明确标注"实机验证"的部分外都还需要验证。
 
 
@@ -14,7 +14,7 @@
 
 * 手机已解锁 Bootloader，并且用引导助手创建过独立分区，也就是已有 `sunuefi_esp` 和 `sunuefi_root`。没有的话先在助手的 **存储** 页点 **创建独立分区**。
 * 电脑装有 Android platform-tools（`adb` 和 `fastboot`），并有一根 USB-C 数据线。
-* 按[下载说明](install-from-artifact.md#下载)自行构建启动镜像和 `debian-gnome` 系统镜像，得到 `esp.img` 和 `root.ext4.img`（稀疏镜像；CI 产物里叫 `esp.sparse.img` 和 `root-debian-gnome.sparse.img`）。在本流程中交给原厂 Fastboot 刷写，不要直接用 `dd`。
+* 按[下载说明](install-from-artifact.md#下载)取得启动镜像和系统镜像，解压后得到 `esp.sparse.img` 和 `root-debian-gnome.sparse.img`。两者都是 Android 稀疏镜像，请用原厂 Fastboot 刷写。
 
 仓库里还有命令行安装器 `./build.sh install`（`tools/install_piano.py`），它提供 `inspect`、`plan`、`apply --execute` 三步。这个安装器目前按 `getprop ro.product.device` 等于 `piano` 校验设备，在 `miro` 上会被拒绝，所以本页按原厂 Fastboot 手动刷写。安装器适配 `miro` 后再用它。
 
@@ -30,8 +30,8 @@
 2. 把下面命令里的 `SERIAL` 换成上一步看到的序列号，两个文件名换成自己构建的镜像：
 
    ```sh
-   fastboot -s SERIAL -S 128M flash sunuefi_root root.ext4.img
-   fastboot -s SERIAL -S 128M flash sunuefi_esp esp.img
+   fastboot -s SERIAL -S 128M flash sunuefi_root root-debian-gnome.sparse.img
+   fastboot -s SERIAL -S 128M flash sunuefi_esp esp.sparse.img
    fastboot -s SERIAL reboot
    ```
 

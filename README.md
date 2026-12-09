@@ -3,11 +3,11 @@
 # SunUEFI-miro
 
 为 **Redmi K80 Pro**（`miro`，SM8750）打造的独立 UEFI 固件与原生 Linux 双系统方案。<br>
-不刷 Android，不改原厂分区，开箱即用的 Debian + GNOME 桌面。
+保留现有 Android，也能从手机启动 Debian sid + GNOME Wayland 桌面。
 
 **简体中文** · [English](README.en.md)
 
-[![Release](https://img.shields.io/github/v/release/PhorusYu/SunUEFI-miro?style=flat-square&label=release)](https://github.com/PhorusYu/SunUEFI-miro/releases/latest)
+[![Release](https://img.shields.io/github/v/release/PhorusYu/SunUEFI-miro?include_prereleases&style=flat-square&label=release)](https://github.com/PhorusYu/SunUEFI-miro/releases)
 [![License](https://img.shields.io/badge/license-see%20LICENSE.md-blue?style=flat-square)](LICENSE.md)
 [![Kernel](https://img.shields.io/badge/kernel-7.3.3-informational?style=flat-square)](docs/devel/linux/kernel.md)
 
@@ -15,34 +15,35 @@
 
 </div>
 
+## 下载与安装
+
+[v0.1.0](https://github.com/PhorusYu/SunUEFI-miro/releases/tag/v0.1.0) 是 Redmi K80 Pro 的首个实验性预发布版。从下载镜像、用引导助手安装到首次开机，整套流程仍缺少 miro 实机验证。
+
+使用 Android 引导助手安装时，从发布页的 Assets 下载 `SunUEFI-Miro-1.0.0.zip`、`esp.sparse.img` 和 `root-debian-gnome.sparse.img.zst`。先用 `zstd -d root-debian-gnome.sparse.img.zst` 解压系统镜像，再按[安装指南](docs/user/install-from-artifact.md)操作。第四个附件 `SunUEFI-UEFI-Fastboot.img` 用于[临时启动 UEFI](docs/user/temporary-boot.md)。
+
 ## 特性
 
 - **双系统共存**：合体 BOOT（`SUNUEFI-SPLITv1`）无损重打包 `boot_a`，保留原厂 Android 内核、`recovery` 与 `vbmeta`；开机在 Android 与 Linux 之间选择，切换不需要电脑。
 - **完整的桌面体验**：Debian Sid + GNOME Wayland，默认中文环境，120Hz 原生显示、十点触控、亮度调节与熄屏唤醒都可用。
 - **GPU 硬件加速**：Adreno 830 加载 Zap shader 与 GMU 固件，Mesa 27 提供 Freedreno OpenGL 4.6 与 Turnip Vulkan 1.4，Firefox WebGL、Minecraft 均可直接运行。
-- **无线与音频**：Wi-Fi 7（`ath12k`，可固定原厂 MAC）、蓝牙 3.2 Mbps A2DP、内置双扬声器与双麦录音、USB-C 耳机输出。
+- **无线与音频**：Wi-Fi 7（`ath12k`，可固定原厂 MAC）、蓝牙 A2DP 播放、内置双扬声器与双麦录音、USB-C 耳机输出。
 - **电源与散热**：省电 / 平衡 / 性能 / 持续四档电源模式，底层是 TuneD 配置；持续档实测 Geekbench 7 多核 9490。
 - **硬件编码与远程桌面**：`qcom-iris` VPU 的 `h264_v4l2m2m` 编码器可用，uu-remote 走硬件编码后整机负载从 3.6 降到 0.69。
 - **安全充电与电量**：`bq27z561` 独立电量计 + `miro_mca` 普通充电控制，支持 PD/PPS 限流、恒压、温度与电压保护。
 
-> 已知限制、未验证项与逐机验证记录见 [docs/status.md](docs/status.md)。
+> 目前不能拍照，也不能用指纹解锁。各项硬件的实机表现见[适配状态](docs/status.md)。
 
 ## 构建
 
-需要 Linux x86_64 或 aarch64 主机、Python 3.12+ 与常见构建工具；首次构建会自动拉取固定版本的内核源码与 LLVM 工具链。
+UEFI 和 Android 引导助手可在装有 Docker 的 x86_64 或 ARM64 Linux 主机上构建。构建完整 Debian GNOME 镜像需要 ARM64 Linux 主机和特权容器。
 
 ```bash
-git clone --recursive https://github.com/PhorusYu/SunUEFI-miro.git
+git clone https://github.com/PhorusYu/SunUEFI-miro.git
 cd SunUEFI-miro
-
-./build.sh sources          # 准备固定版本的源码树
-./build.sh uefi --target miro   # 构建 MiroUEFI 镜像
-./build.sh linux            # 构建 Linux 7.3 内核与模块
-./build.sh release-rootfs   # 构建 Debian + GNOME 根文件系统
-./build.sh package --root-size-mib 8192   # 打包发布产物
+./build.sh sources
 ```
 
-产物落在 `artifacts/`，安装步骤见 [从产物安装](docs/user/install-from-artifact.md)。
+原厂材料、容器准备和各产物的构建命令见[构建手册](docs/devel/building.md)。
 
 ## 仓库结构
 

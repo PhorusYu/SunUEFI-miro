@@ -1,7 +1,7 @@
 # 临时启动
 
 > [!IMPORTANT]
-> 本项目尚未发布首个版本，也没有在 miro 实机上完整走过"下载 → 助手安装 → 首次开机"这条链路。
+> [v0.1.0](https://github.com/PhorusYu/SunUEFI-miro/releases/tag/v0.1.0) 是实验性预发布版，目前还没有在 miro 实机上完整走过"下载 → 助手安装 → 首次开机"这条链路。
 > 本页写的是设计流程，除明确标注"实机验证"的部分外都还需要验证。
 
 
@@ -13,7 +13,7 @@
 
 * Redmi K80 Pro（`miro`），Bootloader 已解锁，重要数据已备份。
 * 电脑装有 `adb` 和 `fastboot`，并有一根 USB-C 数据线。
-* UEFI 镜像：`./build.sh uefi --target miro` 输出 `artifacts/product/MiroUEFI-product.img`；不带 `--target` 时沿用历史名 `PianoUEFI-product.img`，CI 的 `SunUEFI-UEFI-Fastboot` 产物取自后者（`tools/package/release.py` 也按这个名字取件）。构建方法见[构建手册](../devel/building.md)。
+* 从 [v0.1.0](https://github.com/PhorusYu/SunUEFI-miro/releases/tag/v0.1.0) 下载 `SunUEFI-UEFI-Fastboot.img`。自行构建固件见[构建手册](../devel/building.md)。
 
 这个镜像只含 UEFI，不含 Android 内核。助手安装的合体 BOOT 则把同一个 UEFI 和设备当前的 Android 内核打包在一起。
 
@@ -30,7 +30,7 @@ fastboot getvar unlocked      # 应显示 unlocked: yes
 ## 2. 临时加载
 
 ```sh
-fastboot boot MiroUEFI-product.img
+fastboot boot SunUEFI-UEFI-Fastboot.img
 ```
 
 返回 `OKAY` 只说明原厂 Bootloader 收下了镜像。接着确认 UEFI 在运行：

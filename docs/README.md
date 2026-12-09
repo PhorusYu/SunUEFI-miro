@@ -4,7 +4,7 @@
 
 文档只写 miro（Redmi K80 Pro）这一台设备。正文里 `piano` 开头的文件名、service 名、补丁名、内核标签，以及 `LABEL=PIANOROOT`、`vendor/piano/` 这类标识符都是仓库沿用的真实名称，属于历史命名，不代表另一台设备的支持范围，也不要改名。
 
-还没有发布任何版本，也没有对外软件源：`tools/install_piano.py` 按 `ro.product.device == 'piano'` 校验，在 miro 上会被拒绝，“下载 → 引导助手安装 → 首次开机”这条路线没有在 miro 上走通过。安装类页面写的是操作步骤，实测结论见[项目状态](status.md)。
+首个实验性预发布版 [v0.1.0](https://github.com/PhorusYu/SunUEFI-miro/releases/tag/v0.1.0) 已提供下载。项目目前没有对外软件源。`tools/install_piano.py` 按 `ro.product.device == 'piano'` 校验，在 miro 上会被拒绝，“下载 → 引导助手安装 → 首次开机”这条路线没有在 miro 上走通过。安装类页面写的是操作步骤，实测结论见[项目状态](status.md)。
 
 ## 我想用
 
