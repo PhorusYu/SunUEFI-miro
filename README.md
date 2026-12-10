@@ -17,7 +17,7 @@
 
 ## 下载与安装
 
-[v0.1.0](https://github.com/PhorusYu/SunUEFI-miro/releases/tag/v0.1.0) 是 Redmi K80 Pro 的首个实验性预发布版。从下载镜像、用引导助手安装到首次开机，整套流程仍缺少 miro 实机验证。
+[v0.1.0](https://github.com/PhorusYu/SunUEFI-miro/releases/tag/v0.1.0) 是 Redmi K80 Pro 的首个实验性预发布版。
 
 使用 Android 引导助手安装时，从发布页的 Assets 下载 `SunUEFI-Miro-1.0.0.zip`、`esp.sparse.img` 和 `root-debian-gnome.sparse.img.zst`。先用 `zstd -d root-debian-gnome.sparse.img.zst` 解压系统镜像，再按[安装指南](docs/user/install-from-artifact.md)操作。第四个附件 `SunUEFI-UEFI-Fastboot.img` 用于[临时启动 UEFI](docs/user/temporary-boot.md)。
 
